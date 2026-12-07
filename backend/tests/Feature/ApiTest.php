@@ -1,0 +1,173 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdSetting;
+use App\Models\SubscriptionPricing;
+use App\Models\User;
+use App\Services\DefaultUserData;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Tests\TestCase;
+
+class ApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(string $role = 'user', array $extra = []): User
+    {
+        $u = User::create($extra + [
+            'name' => 'Test '.$role, 'email' => uniqid().'@ex.com', 'password' => 'password123',
+            'role' => $role, 'referral_code' => DefaultUserData::referralCode(),
+        ]);
+        DefaultUserData::seed($u);
+        return $u;
+    }
+
+    public function test_register_login_me_logout(): void
+    {
+        $r = $this->postJson('/api/auth/register', [
+            'name' => 'Yam', 'email' => 'yam@ex.com', 'password' => 'secret123', 'password_confirmation' => 'secret123',
+        ])->assertCreated()->assertJsonPath('user.role', 'user');
+        $this->assertNotEmpty($r->json('token'));
+        $this->assertSame(8, User::where('email', 'yam@ex.com')->first()->categories()->count());
+
+        $this->postJson('/api/auth/login', ['email' => 'yam@ex.com', 'password' => 'wrong'])->assertStatus(422);
+        $token = $this->postJson('/api/auth/login', ['email' => 'YAM@ex.com', 'password' => 'secret123'])->assertOk()->json('token');
+
+        $this->withToken($token)->getJson('/api/auth/me')->assertOk()->assertJsonPath('user.email', 'yam@ex.com');
+        $this->withToken($token)->postJson('/api/auth/logout')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
+    }
+
+    public function test_register_rejects_bad_referral_and_cannot_self_promote(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'name' => 'X', 'email' => 'x@ex.com', 'password' => 'secret123', 'password_confirmation' => 'secret123', 'referral_code' => 'NOPE',
+        ])->assertStatus(422);
+        $this->postJson('/api/auth/register', [
+            'name' => 'X', 'email' => 'x@ex.com', 'password' => 'secret123', 'password_confirmation' => 'secret123', 'role' => 'admin',
+        ])->assertCreated()->assertJsonPath('user.role', 'user');
+    }
+
+    public function test_password_reset_flow_sends_email(): void
+    {
+        Notification::fake();
+        $u = $this->user();
+        $this->postJson('/api/auth/forgot-password', ['email' => $u->email])->assertOk();
+        $token = null;
+        Notification::assertSentTo($u, ResetPassword::class, function ($n) use (&$token) { $token = $n->token; return true; });
+        $this->postJson('/api/auth/reset-password', [
+            'token' => $token, 'email' => $u->email, 'password' => 'newpass123', 'password_confirmation' => 'newpass123',
+        ])->assertOk();
+        $this->postJson('/api/auth/login', ['email' => $u->email, 'password' => 'newpass123'])->assertOk();
+    }
+
+    public function test_guests_are_rejected(): void
+    {
+        $this->getJson('/api/admin/stats')->assertUnauthorized();
+        $this->getJson('/api/expenses')->assertUnauthorized();
+    }
+
+    public function test_admin_routes_need_admin_role(): void
+    {
+        $user = $this->user();
+        foreach (['/api/admin/stats', '/api/admin/users', '/api/admin/plan-limits', '/api/admin/ad-settings'] as $url) {
+            $this->actingAs($user)->getJson($url)->assertForbidden();
+        }
+        $this->actingAs($user)->putJson('/api/admin/ad-settings', ['is_enabled' => true])->assertForbidden();
+
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->getJson('/api/admin/stats')->assertOk()->assertJsonPath('total_users', 2);
+        $this->actingAs($admin)->patchJson("/api/admin/users/{$user->id}", ['role' => 'admin'])->assertOk();
+        $this->actingAs($admin)->patchJson("/api/admin/users/{$admin->id}", ['role' => 'user'])->assertForbidden();
+    }
+
+    public function test_users_cannot_touch_each_others_records(): void
+    {
+        $a = $this->user();
+        $b = $this->user();
+        $id = $this->actingAs($a)->postJson('/api/expenses', [
+            'description' => 'Lunch', 'amount' => 10, 'currency' => 'USD', 'date' => now()->format('Y-m-d'), 'category' => 'Food',
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($b)->getJson("/api/expenses/$id")->assertNotFound();
+        $this->actingAs($b)->patchJson("/api/expenses/$id", ['amount' => 1])->assertNotFound();
+        $this->actingAs($b)->deleteJson("/api/expenses/$id")->assertNotFound();
+        $this->actingAs($b)->getJson('/api/expenses')->assertJsonCount(0);
+
+        // b cannot attach a's payment source to an expense
+        $psA = $a->paymentSources()->first()->id;
+        $this->actingAs($b)->postJson('/api/expenses', [
+            'description' => 'x', 'amount' => 1, 'currency' => 'USD', 'date' => now()->format('Y-m-d'), 'category' => 'Food', 'payment_source_id' => $psA,
+        ])->assertNotFound();
+    }
+
+    public function test_credit_card_expenses_and_settle(): void
+    {
+        $u = $this->user();
+        $card = $u->paymentSources()->where('type', 'credit_card')->first();
+        $this->actingAs($u)->postJson('/api/expenses', [
+            'description' => 'TV', 'amount' => 300, 'currency' => 'USD', 'date' => now()->format('Y-m-d'), 'category' => 'Shopping', 'payment_source_id' => $card->id,
+        ])->assertCreated()->assertJsonPath('credit_card_settled', false);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertOk()
+            ->assertJsonPath('credit_card_outstanding_by_currency.0.total', 300);
+        $this->actingAs($u)->postJson("/api/payment-sources/{$card->id}/settle")->assertOk()->assertJsonPath('settled_count', 1);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonCount(0, 'credit_card_outstanding_by_currency');
+    }
+
+    public function test_debt_partial_returns_and_settle(): void
+    {
+        $u = $this->user();
+        $id = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Ali', 'type' => 'owed', 'amount' => 100, 'currency' => 'PKR', 'date' => now()->format('Y-m-d'),
+        ])->assertCreated()->json('id');
+        $this->actingAs($u)->postJson("/api/debts/$id/return", ['amount' => 40])->assertJsonPath('status', 'partial')->assertJsonPath('returned_amount', 40);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('owed_to_me_by_currency.0.total', 60);
+        $this->actingAs($u)->postJson("/api/debts/$id/return", ['amount' => 100])->assertJsonPath('status', 'settled')->assertJsonPath('returned_amount', 100);
+    }
+
+    public function test_salary_parts_accumulate(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 400, 'currency' => 'USD'])
+            ->assertCreated()->assertJsonPath('status', 'partial');
+        $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 600, 'currency' => 'USD'])
+            ->assertOk()->assertJsonPath('status', 'full')->assertJsonPath('received_amount', 1000);
+        $this->assertSame(1, $u->salaryRecords()->count());
+    }
+
+    public function test_free_plan_limit_ad_unlock_and_subscription(): void
+    {
+        $this->seed();
+        $u = $this->user('user', ['country' => 'PK']);
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($u)->postJson('/api/debts', ['person_name' => "P$i", 'type' => 'owe', 'amount' => 1, 'currency' => 'USD', 'date' => '2026-12-01'])->assertCreated();
+        }
+        $this->actingAs($u)->postJson('/api/debts', ['person_name' => 'P6', 'type' => 'owe', 'amount' => 1, 'currency' => 'USD', 'date' => '2026-12-01'])
+            ->assertForbidden()->assertJsonPath('error', 'limit_exceeded');
+
+        AdSetting::query()->update(['is_enabled' => true, 'ad_unlock_amount' => 2]);
+        $this->actingAs($u)->postJson('/api/ads/unlock/debts')->assertOk()->assertJsonPath('credits_granted', 2);
+        $this->actingAs($u)->postJson('/api/debts', ['person_name' => 'P6', 'type' => 'owe', 'amount' => 1, 'currency' => 'USD', 'date' => '2026-12-01'])->assertCreated();
+
+        // Referral bonus goes to the referrer when the referred user subscribes.
+        $referrer = $this->user();
+        $u->update(['used_referral_code' => $referrer->referral_code]);
+        $this->actingAs($u)->postJson('/api/subscriptions/subscribe', ['billing_cycle' => 'monthly'])->assertCreated()->assertJsonPath('currency', 'PKR');
+        $this->actingAs($u)->getJson('/api/subscriptions/current')->assertJsonPath('plan', 'monthly');
+        $this->actingAs($referrer)->getJson('/api/profile/referrals')->assertJsonPath('total_referrals', 1)->assertJsonPath('earnings.0.bonus_amount', 49.9);
+        $this->actingAs($u)->getJson('/api/plan-limits')->assertJsonPath('debts.limit', null);
+    }
+
+    public function test_public_endpoints(): void
+    {
+        $this->seed();
+        $this->getJson('/api/public/pricing')->assertOk()->assertJsonFragment(['country_code' => 'PK']);
+        $this->getJson('/api/public/seo/home')->assertOk();
+        $this->postJson('/api/public/contact', ['name' => 'A', 'email' => 'a@ex.com', 'subject' => 'Hi', 'message' => 'Hello'])->assertCreated();
+        $this->postJson('/api/public/contact', ['name' => 'A'])->assertStatus(422);
+    }
+}

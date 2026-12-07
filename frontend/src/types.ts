@@ -1,0 +1,56 @@
+export type Role = 'admin' | 'user'
+
+export interface User {
+  id: number
+  name: string
+  email: string
+  role: Role
+  country: string | null
+  mobile_number: string | null
+  default_currency: string
+  referral_code: string | null
+  created_at: string
+}
+
+export interface Category { id: number; name: string; icon: string; color: string }
+
+export type PaymentType = 'cash' | 'debit_card' | 'credit_card' | 'bank_transfer' | 'other'
+export interface CurrencyTotal { currency: string; total: number; count?: number }
+
+export interface PaymentSource {
+  id: number; name: string; type: PaymentType; icon: string; color: string; is_default: boolean
+  outstanding_by_currency: CurrencyTotal[]
+}
+
+export interface Expense {
+  id: number; description: string; amount: number; currency: string; date: string; category: string
+  notes: string | null; payment_source_id: number | null; credit_card_settled: boolean
+  payment_source?: { id: number; name: string; type: PaymentType } | null
+}
+
+export interface IncomeRecord { id: number; amount: number; currency: string; source: string; description: string | null; date: string }
+
+export interface Debt {
+  id: number; person_name: string; type: 'owe' | 'owed'; amount: number; returned_amount: number; currency: string
+  status: 'pending' | 'partial' | 'settled'; date: string; reason: string | null; settled_at: string | null
+}
+
+export interface SalaryRecord {
+  id: number; month: string; expected_amount: number; received_amount: number; currency: string
+  status: 'pending' | 'partial' | 'full'; notes: string | null; received_date: string | null
+}
+
+export interface Pricing {
+  id: number; country_code: string; country_name: string; currency: string
+  monthly_price: number; yearly_price: number; referral_bonus_percent: number; is_active?: boolean
+}
+
+export interface Subscription {
+  id: number; user_id: number; billing_cycle: 'monthly' | 'yearly'; country_code: string; currency: string; price: number
+  status: 'active' | 'cancelled' | 'expired'; started_at: string; expires_at: string; cancelled_at: string | null
+  user?: { id: number; name: string; email: string }
+}
+
+export interface ModuleLimit { planType: string; limit: number | null; current: number; adCreditsRemaining: number; canWatchAd: boolean }
+
+export interface Paginated<T> { data: T[]; current_page: number; last_page: number; total: number }

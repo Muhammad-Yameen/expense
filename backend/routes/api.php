@@ -1,0 +1,96 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\AdminController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DebtController;
+use App\Http\Controllers\Api\ExpenseController;
+use App\Http\Controllers\Api\IncomeController;
+use App\Http\Controllers\Api\PaymentSourceController;
+use App\Http\Controllers\Api\PlanLimitController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\PublicController;
+use App\Http\Controllers\Api\SalaryController;
+use App\Http\Controllers\Api\SubscriptionController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', fn () => ['status' => 'ok']);
+
+// ── Public website ────────────────────────────────────────────────────────
+Route::prefix('public')->group(function () {
+    Route::get('/pricing', [PublicController::class, 'pricing']);
+    Route::get('/seo/{pageKey}', [PublicController::class, 'seo']);
+    Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
+});
+
+// ── Auth ──────────────────────────────────────────────────────────────────
+Route::prefix('auth')->group(function () {
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/register', [AuthController::class, 'register']);
+        Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+    });
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/logout', [AuthController::class, 'logout']);
+    });
+});
+
+// ── Signed-in users ───────────────────────────────────────────────────────
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::patch('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/password', [ProfileController::class, 'changePassword']);
+    Route::get('/profile/referrals', [ProfileController::class, 'referrals']);
+
+    Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
+    Route::get('/dashboard/expense-by-category', [DashboardController::class, 'expenseByCategory']);
+    Route::get('/dashboard/monthly-trend', [DashboardController::class, 'monthlyTrend']);
+    Route::get('/dashboard/salary-history', [DashboardController::class, 'salaryHistory']);
+
+    Route::apiResource('categories', CategoryController::class)->except('show');
+    Route::apiResource('payment-sources', PaymentSourceController::class);
+    Route::post('/payment-sources/{paymentSource}/settle', [PaymentSourceController::class, 'settle']);
+    Route::apiResource('expenses', ExpenseController::class);
+    Route::apiResource('income', IncomeController::class)->except('show')->parameters(['income' => 'income']);
+    Route::apiResource('debts', DebtController::class);
+    Route::post('/debts/{debt}/settle', [DebtController::class, 'settle']);
+    Route::post('/debts/{debt}/return', [DebtController::class, 'recordReturn']);
+    Route::apiResource('salary', SalaryController::class)->parameters(['salary' => 'salary']);
+
+    Route::get('/subscriptions/pricing', [SubscriptionController::class, 'pricing']);
+    Route::get('/subscriptions/current', [SubscriptionController::class, 'current']);
+    Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscribe']);
+    Route::post('/subscriptions/cancel', [SubscriptionController::class, 'cancel']);
+
+    Route::get('/plan-limits', [PlanLimitController::class, 'index']);
+    Route::get('/ads/config', [PlanLimitController::class, 'config']);
+    Route::post('/ads/unlock/{module}', [PlanLimitController::class, 'adUnlock']);
+
+    // ── Admin only ────────────────────────────────────────────────────────
+    Route::middleware('admin')->prefix('admin')->controller(AdminController::class)->group(function () {
+        Route::get('/stats', 'stats');
+        Route::get('/users', 'users');
+        Route::patch('/users/{user}', 'updateUser');
+        Route::delete('/users/{user}', 'deleteUser');
+        Route::get('/subscriptions', 'subscriptions');
+        Route::post('/subscriptions/{subscription}/cancel', 'cancelSubscription');
+        Route::get('/pricing', 'pricing');
+        Route::post('/pricing', 'storePricing');
+        Route::put('/pricing/{pricing}', 'updatePricing');
+        Route::delete('/pricing/{pricing}', 'deletePricing');
+        Route::get('/referrals', 'referrals');
+        Route::patch('/referrals/{referral}', 'updateReferral');
+        Route::get('/seo', 'seo');
+        Route::put('/seo/{pageKey}', 'upsertSeo');
+        Route::get('/contacts', 'contacts');
+        Route::patch('/contacts/{contact}', 'updateContact');
+        Route::delete('/contacts/{contact}', 'deleteContact');
+        Route::get('/plan-limits', 'planLimits');
+        Route::put('/plan-limits', 'updatePlanLimits');
+        Route::get('/ad-settings', 'adSettings');
+        Route::put('/ad-settings', 'updateAdSettings');
+    });
+});
