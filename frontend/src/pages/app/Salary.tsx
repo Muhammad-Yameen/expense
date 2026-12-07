@@ -90,7 +90,6 @@ function SalaryForm({ record, onClose }: { record: SalaryRecord | null; onClose:
           <Field label="Expected salary" error={errors.expected_amount}><Input type="number" step="0.01" min="0.01" value={form.expected_amount} onChange={set('expected_amount')} required /></Field>
           <Field label="Received so far" error={errors.received_amount}><Input type="number" step="0.01" min="0" value={form.received_amount} onChange={set('received_amount')} /></Field>
         </div>
-        {!record && <p className="text-xs text-slate-500">If this month already exists, the amount received is added to it.</p>}
         <Field label="Date received (optional)"><Input type="date" value={form.received_date} onChange={set('received_date')} /></Field>
         <Field label="Notes (optional)"><Textarea value={form.notes} onChange={set('notes')} /></Field>
         <div className="flex justify-end gap-2 pt-2">
@@ -106,14 +105,15 @@ function AddPayment({ record, onClose }: { record: SalaryRecord; onClose: () => 
   const due = record.expected_amount - record.received_amount
   const [amount, setAmount] = useState(String(due))
   const [day, setDay] = useState(new Date().toISOString().slice(0, 10))
-  const save = useApiMutation(() => api.patch(`/salary/${record.id}`, { received_amount: record.received_amount + Number(amount), received_date: day }),
-    { invalidate: ['/salary', '/dashboard'], success: 'Payment added', onSuccess: onClose })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const save = useApiMutation(() => api.post(`/salary/${record.id}/payment`, { amount: Number(amount), received_date: day }),
+    { invalidate: ['/salary', '/dashboard'], success: 'Payment added', onSuccess: onClose, onError: (e) => setErrors(fieldErrors(e)) })
   return (
     <Modal open onClose={onClose} title={`Add a payment for ${monthLabel(record.month)}`}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }} className="space-y-4">
         <p className="text-sm text-slate-600">{money(due, record.currency)} is still due.</p>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`Amount (${record.currency})`}><Input type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus /></Field>
+          <Field label={`Amount (${record.currency})`} error={errors.amount}><Input type="number" step="0.01" min="0.01" max={due} value={amount} onChange={(e) => setAmount(e.target.value)} required autoFocus /></Field>
           <Field label="Date"><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} required /></Field>
         </div>
         <div className="flex justify-end gap-2">
