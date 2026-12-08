@@ -59,6 +59,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/debts/{debt}/settle', [DebtController::class, 'settle']);
     Route::post('/debts/{debt}/return', [DebtController::class, 'recordReturn']);
     Route::apiResource('salary', SalaryController::class)->parameters(['salary' => 'salary']);
+    Route::post('/salary/{salary}/payment', [SalaryController::class, 'addPayment']);
 
     Route::get('/subscriptions/pricing', [SubscriptionController::class, 'pricing']);
     Route::get('/subscriptions/current', [SubscriptionController::class, 'current']);

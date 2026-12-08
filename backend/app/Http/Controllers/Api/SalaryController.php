@@ -14,14 +14,10 @@ class SalaryController extends Controller
         return $request->user()->salaryRecords()->orderByDesc('month')->get();
     }
 
-    /**
-     * One record per month. Adding to a month that already has a record
-     * adds the received amount to it (for salaries paid in parts).
-     */
     public function store(Request $request, PlanLimitService $limits)
     {
         $data = $request->validate([
-            'month' => ['required', 'date_format:Y-m'],
+            'month' => ['required', 'date_format:Y-m','unique:salary_records'],
             'expected_amount' => ['required', 'numeric', 'gt:0'],
             'received_amount' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'max:10'],
@@ -29,20 +25,6 @@ class SalaryController extends Controller
             'received_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $user = $request->user();
-        $existing = $user->salaryRecords()->where('month', $data['month'])->first();
-
-        if ($existing) {
-            $received = $existing->received_amount + ($data['received_amount'] ?? 0);
-            $existing->update([
-                'expected_amount' => $data['expected_amount'],
-                'received_amount' => $received,
-                'currency' => $data['currency'],
-                'status' => SalaryRecord::statusFor($data['expected_amount'], $received),
-                'notes' => $data['notes'] ?? $existing->notes,
-                'received_date' => $data['received_date'] ?? $existing->received_date,
-            ]);
-            return response()->json($existing->fresh());
-        }
 
         $check = $limits->check($user, 'salary');
         if (! $check['allowed']) {
@@ -74,14 +56,37 @@ class SalaryController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'received_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        if (isset($data['month']) && $request->user()->salaryRecords()
-            ->where('month', $data['month'])->where('id', '!=', $salary->id)->exists()) {
-            return response()->json(['message' => 'There is already a salary record for that month.', 'errors' => ['month' => ['There is already a salary record for that month.']]], 422);
-        }
         $salary->fill($data);
         $salary->status = SalaryRecord::statusFor($salary->expected_amount, $salary->received_amount);
         $salary->save();
         return $salary;
+    }
+
+    public function addPayment(Request $request, SalaryRecord $salary)
+    {
+        $this->authorizeOwner($request, $salary);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'received_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $due = round((float) $salary->expected_amount - (float) $salary->received_amount, 2);
+        $amount = round((float) $data['amount'], 2);
+        if ($due <= 0) {
+            return response()->json(['message' => 'This salary is already paid in full.', 'errors' => ['amount' => ['This salary is already paid in full.']]], 422);
+        }
+        if ($amount > $due) {
+            return response()->json(['message' => 'Payment exceeds the remaining balance.', 'errors' => ['amount' => ['Payment cannot exceed the remaining balance of '.$due.'.']]], 422);
+        }
+
+        $received = round((float) $salary->received_amount + $amount, 2);
+        $salary->update([
+            'received_amount' => $received,
+            'status' => SalaryRecord::statusFor((float) $salary->expected_amount, $received),
+            'received_date' => $data['received_date'] ?? $salary->received_date,
+        ]);
+
+        return response()->json($salary->fresh());
     }
 
     public function destroy(Request $request, SalaryRecord $salary)

@@ -129,14 +129,20 @@ class ApiTest extends TestCase
         $this->actingAs($u)->postJson("/api/debts/$id/return", ['amount' => 100])->assertJsonPath('status', 'settled')->assertJsonPath('returned_amount', 100);
     }
 
-    public function test_salary_parts_accumulate(): void
+    public function test_salary_adds_a_new_record_and_payment_updates_balance(): void
     {
         $u = $this->user();
         $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 400, 'currency' => 'USD'])
             ->assertCreated()->assertJsonPath('status', 'partial');
         $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 600, 'currency' => 'USD'])
-            ->assertOk()->assertJsonPath('status', 'full')->assertJsonPath('received_amount', 1000);
-        $this->assertSame(1, $u->salaryRecords()->count());
+            ->assertCreated()->assertJsonPath('status', 'partial');
+        $this->assertSame(2, $u->salaryRecords()->count());
+
+        $salaryId = $u->salaryRecords()->oldest('id')->value('id');
+        $this->actingAs($u)->postJson("/api/salary/$salaryId/payment", [
+            'amount' => 600,
+            'received_date' => '2026-11-25',
+        ])->assertOk()->assertJsonPath('status', 'full')->assertJsonPath('received_amount', 1000);
     }
 
     public function test_free_plan_limit_ad_unlock_and_subscription(): void
