@@ -134,7 +134,7 @@ class ApiTest extends TestCase
         $u = $this->user();
         $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 400, 'currency' => 'USD'])
             ->assertCreated()->assertJsonPath('status', 'partial');
-        $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 600, 'currency' => 'USD'])
+        $this->actingAs($u)->postJson('/api/salary', ['month' => '2026-12', 'expected_amount' => 1000, 'received_amount' => 600, 'currency' => 'USD'])
             ->assertCreated()->assertJsonPath('status', 'partial');
         $this->assertSame(2, $u->salaryRecords()->count());
 
@@ -143,6 +143,26 @@ class ApiTest extends TestCase
             'amount' => 600,
             'received_date' => '2026-11-25',
         ])->assertOk()->assertJsonPath('status', 'full')->assertJsonPath('received_amount', 1000);
+    }
+
+    public function test_salary_month_is_unique_per_user_on_create_and_update(): void
+    {
+        $u = $this->user();
+        $otherUser = $this->user();
+        $salary = ['month' => '2026-11', 'expected_amount' => 1000, 'currency' => 'USD'];
+
+        $salaryId = $this->actingAs($u)->postJson('/api/salary', $salary)->assertCreated()->json('id');
+        $this->actingAs($u)->postJson('/api/salary', $salary)
+            ->assertStatus(422)->assertJsonPath('errors.month.0', 'The month has already been taken.');
+        $this->actingAs($otherUser)->postJson('/api/salary', $salary)->assertCreated();
+
+        $nextMonthSalaryId = $this->actingAs($u)->postJson('/api/salary', array_merge($salary, ['month' => '2026-12']))
+            ->assertCreated()->json('id');
+        $this->actingAs($u)->patchJson("/api/salary/$nextMonthSalaryId", ['month' => '2026-11'])
+            ->assertStatus(422)->assertJsonPath('errors.month.0', 'The month has already been taken.');
+        $this->actingAs($u)->patchJson("/api/salary/$salaryId", ['month' => '2026-11'])->assertOk();
+
+        $this->assertSame(2, $u->salaryRecords()->count());
     }
 
     public function test_free_plan_limit_ad_unlock_and_subscription(): void

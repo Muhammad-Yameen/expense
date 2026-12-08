@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SalaryRecord;
 use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SalaryController extends Controller
 {
@@ -17,7 +18,7 @@ class SalaryController extends Controller
     public function store(Request $request, PlanLimitService $limits)
     {
         $data = $request->validate([
-            'month' => ['required', 'date_format:Y-m','unique:salary_records'],
+            'month' => ['required', 'date_format:Y-m', Rule::unique('salary_records', 'month')->where('user_id', $request->user()->id)],
             'expected_amount' => ['required', 'numeric', 'gt:0'],
             'received_amount' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'max:10'],
@@ -49,7 +50,7 @@ class SalaryController extends Controller
     {
         $this->authorizeOwner($request, $salary);
         $data = $request->validate([
-            'month' => ['sometimes', 'date_format:Y-m'],
+            'month' => ['sometimes', 'date_format:Y-m', Rule::unique('salary_records', 'month')->where('user_id', $request->user()->id)->ignore($salary->id)],
             'expected_amount' => ['sometimes', 'numeric', 'gt:0'],
             'received_amount' => ['sometimes', 'numeric', 'min:0'],
             'currency' => ['sometimes', 'string', 'max:10'],
