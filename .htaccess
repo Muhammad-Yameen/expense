@@ -1,0 +1,16 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 1. Security: Block direct access to .git and non-public backend files (.env, app, etc.)
+    RedirectMatch 404 /\.git
+    RewriteRule ^backend/(?!public/) - [F,L]
+
+    # 2. Route /api requests to Laravel's public/index.php
+    RewriteCond %{REQUEST_URI} ^/api(/.*)?$ [NC]
+    RewriteRule ^api(/.*)?$ /backend/public/index.php [L,QSA]
+
+    # 3. Route all other requests to React (change 'dist' to 'build' if using Create React App)
+    RewriteCond %{REQUEST_URI} !^/api(/.*)?$ [NC]
+    RewriteCond %{REQUEST_URI} !^/frontend/dist/
+    RewriteRule ^(.*)$ /frontend/dist/$1 [L,QSA]
+</IfModule>
