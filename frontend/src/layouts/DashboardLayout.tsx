@@ -1,13 +1,13 @@
 import { useState, type ComponentType } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X, ExternalLink } from 'lucide-react'
+import { LogOut, Menu, MoreHorizontal, X, ExternalLink } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Logo'
 import { cx } from '../components/ui'
 
 export type NavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean }
 
-export default function DashboardLayout({ nav, area }: { nav: NavItem[]; area: 'admin' | 'user' }) {
+export default function DashboardLayout({ nav, area, bottomNav = [] }: { nav: NavItem[]; area: 'admin' | 'user'; bottomNav?: NavItem[] }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -56,7 +56,7 @@ export default function DashboardLayout({ nav, area }: { nav: NavItem[]; area: '
       {open && <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />}
       <div className="lg:pl-64">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-          <button onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
+          {bottomNav.length > 0 ? <span className="w-6" /> : <button onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>}
           <Logo />
           <span className="w-6" />
         </header>
@@ -65,8 +65,27 @@ export default function DashboardLayout({ nav, area }: { nav: NavItem[]; area: '
             <Link to="/" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">View website <ExternalLink className="h-3 w-3" /></Link>
           </div>
         )}
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><Outlet /></main>
+        <main className={cx('mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8', bottomNav.length > 0 && 'pb-24')}><Outlet /></main>
       </div>
+      {bottomNav.length > 0 && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Quick navigation">
+          <div className="flex">
+            {bottomNav.map(({ to, label, icon: Icon, end }) => (
+              <NavLink key={to} to={to} end={end}
+                className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition',
+                  isActive ? 'text-brand-700' : 'text-slate-500 hover:text-slate-800')}>
+                <Icon className="h-5 w-5" />
+                <span className="truncate">{label}</span>
+              </NavLink>
+            ))}
+            <button onClick={() => setOpen(true)} aria-label="More menu"
+              className={cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition', open ? 'text-brand-700' : 'text-slate-500 hover:text-slate-800')}>
+              <MoreHorizontal className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   )
 }

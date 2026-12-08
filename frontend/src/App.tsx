@@ -50,6 +50,13 @@ const userNav: NavItem[] = [
   { to: '/app/profile', label: 'Profile', icon: User },
 ]
 
+const userBottomNav: NavItem[] = [
+  { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/app/expenses', label: 'Expense', icon: Receipt },
+  { to: '/app/income', label: 'Income', icon: TrendingUp },
+  { to: '/app/profile', label: 'Profile', icon: User },
+]
+
 const adminNav: NavItem[] = [
   { to: '/admin', label: 'Overview', icon: BarChart3, end: true },
   { to: '/admin/users', label: 'Users', icon: Users },
@@ -60,6 +67,13 @@ const adminNav: NavItem[] = [
   { to: '/admin/seo', label: 'SEO', icon: Search },
   { to: '/admin/plan-limits', label: 'Plan limits', icon: SlidersHorizontal },
   { to: '/admin/ads', label: 'Ads', icon: Megaphone },
+]
+
+const adminBottomNav: NavItem[] = [
+  { to: '/admin', label: 'Overview', icon: BarChart3, end: true },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/subscriptions', label: 'Subscriptions', icon: Crown },
+  { to: '/admin/contacts', label: 'Messages', icon: Inbox },
 ]
 
 export default function App() {
@@ -82,7 +96,7 @@ export default function App() {
           <Route path="reset-password" element={<ResetPassword />} />
 
           <Route path="app" element={<RequireAuth role="user" />}>
-            <Route element={<DashboardLayout nav={userNav} area="user" />}>
+            <Route element={<DashboardLayout nav={userNav} area="user" bottomNav={userBottomNav} />}>
               <Route index element={<Dashboard />} />
               <Route path="expenses" element={<Expenses />} />
               <Route path="income" element={<Income />} />
@@ -96,7 +110,7 @@ export default function App() {
           </Route>
 
           <Route path="admin" element={<RequireAuth role="admin" />}>
-            <Route element={<DashboardLayout nav={adminNav} area="admin" />}>
+            <Route element={<DashboardLayout nav={adminNav} area="admin" bottomNav={adminBottomNav} />}>
               <Route index element={<Overview />} />
               <Route path="users" element={<UsersAdmin />} />
               <Route path="subscriptions" element={<SubscriptionsAdmin />} />
