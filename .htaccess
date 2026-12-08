@@ -9,8 +9,17 @@
     RewriteCond %{REQUEST_URI} ^/api(/.*)?$ [NC]
     RewriteRule ^api(/.*)?$ /backend/public/index.php [L,QSA]
 
-    # 3. Route all other requests to React (change 'dist' to 'build' if using Create React App)
-    RewriteCond %{REQUEST_URI} !^/api(/.*)?$ [NC]
-    RewriteCond %{REQUEST_URI} !^/frontend/dist/
-    RewriteRule ^(.*)$ /frontend/dist/$1 [L,QSA]
+   # 3. Route /api and /sanctum requests to Laravel
+    RewriteCond %{REQUEST_URI} ^/(api|sanctum)(/.*)?$ [NC]
+    RewriteRule ^(api|sanctum)(/.*)?$ /backend/public/index.php [L,QSA]
+
+    # 4. Serve existing static React files (JS, CSS, images) directly from frontend/dist
+    RewriteCond %{DOCUMENT_ROOT}/frontend/dist%{REQUEST_URI} -f [OR]
+    RewriteCond %{DOCUMENT_ROOT}/frontend/dist%{REQUEST_URI} -d
+    RewriteRule ^(.*)$ /frontend/dist/$1 [L]
+
+    # 5. SPA Fallback: Route all other frontend URLs to React's index.html
+    RewriteCond %{REQUEST_URI} !^/(api|sanctum)(/.*)?$ [NC]
+    RewriteCond %{REQUEST_URI} !^/backend/public/
+    RewriteRule ^ /frontend/dist/index.html [L]
 </IfModule>
