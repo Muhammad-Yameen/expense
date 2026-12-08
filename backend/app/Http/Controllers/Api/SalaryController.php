@@ -17,7 +17,7 @@ class SalaryController extends Controller
     public function store(Request $request, PlanLimitService $limits)
     {
         $data = $request->validate([
-            'month' => ['required', 'date_format:Y-m'],
+            'month' => ['required', 'date_format:Y-m','unique:salary_records'],
             'expected_amount' => ['required', 'numeric', 'gt:0'],
             'received_amount' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'max:10'],
