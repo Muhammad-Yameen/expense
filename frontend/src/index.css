@@ -15,6 +15,14 @@
 html { -webkit-font-smoothing: antialiased; }
 body { @apply bg-slate-50 text-slate-800; }
 
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 .scroll-reveal {
   opacity: 0;
   transform: translateY(22px);
