@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, Briefcase, CreditCard, Receipt, TrendingUp } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Briefcase, CreditCard, Receipt, TrendingUp, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../../auth/AuthContext'
 import { currentMonth, date, monthLabel, money } from '../../lib/format'
@@ -11,7 +11,7 @@ import type { CurrencyTotal, Expense, SalaryRecord } from '../../types'
 
 interface Summary {
   month: string; expense_count: number
-  expenses_by_currency: CurrencyTotal[]; income_by_currency: CurrencyTotal[]
+  expenses_by_currency: CurrencyTotal[]; income_by_currency: CurrencyTotal[]; wealth_by_currency: CurrencyTotal[]
   owed_to_me_by_currency: CurrencyTotal[]; i_owe_by_currency: CurrencyTotal[]; credit_card_outstanding_by_currency: CurrencyTotal[]
   salary: SalaryRecord | null; recent_expenses: Expense[]
 }
@@ -37,7 +37,8 @@ export default function Dashboard() {
       <PageHeader title={`Hello, ${user?.name?.split(' ')[0]}`} subtitle={`Here is ${monthLabel(month)} at a glance.`} action={<MonthPicker value={month} onChange={setMonth} />} />
       {isLoading || !data ? <Loading /> : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <StatCard label="Wealth" tone="violet" icon={<Wallet className="h-4 w-4" />} value={<Totals items={data.wealth_by_currency} empty={money(0, mainCur)} />} sub="All-time income minus expenses" />
             <StatCard label="Spent this month" tone="rose" icon={<Receipt className="h-4 w-4" />} value={<Totals items={data.expenses_by_currency} empty={money(0, mainCur)} />} sub={`${data.expense_count} expenses`} />
             <StatCard label="Income this month" tone="teal" icon={<TrendingUp className="h-4 w-4" />} value={<Totals items={data.income_by_currency} empty={money(0, mainCur)} />} />
             <StatCard label="Owed to you" tone="sky" icon={<ArrowDownLeft className="h-4 w-4" />} value={<Totals items={data.owed_to_me_by_currency} empty={money(0, mainCur)} />} sub="Not yet paid back" />

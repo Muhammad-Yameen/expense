@@ -21,6 +21,19 @@ class DashboardController extends Controller
 
         $expenses = $byCurrency($user->expenses()->whereBetween('date', $range));
         $income = $byCurrency($user->incomeRecords()->whereBetween('date', $range));
+        $incomeTotals = $user->incomeRecords()
+            ->selectRaw('currency, SUM(amount) as total')
+            ->groupBy('currency')
+            ->pluck('total', 'currency');
+        $expenseTotals = $user->expenses()
+            ->selectRaw('currency, SUM(amount) as total')
+            ->groupBy('currency')
+            ->pluck('total', 'currency');
+        $wealth = $incomeTotals->keys()->merge($expenseTotals->keys())->unique()->sort()
+            ->map(fn ($currency) => [
+                'currency' => $currency,
+                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0), 2),
+            ])->values();
         $owed = $byCurrency($user->debts()->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($user->debts()->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $creditCard = $byCurrency($user->expenses()->where('credit_card_settled', false)
@@ -33,6 +46,7 @@ class DashboardController extends Controller
             'expense_count' => $expenses->sum('count'),
             'expenses_by_currency' => $expenses,
             'income_by_currency' => $income,
+            'wealth_by_currency' => $wealth,
             'owed_to_me_by_currency' => $owed,
             'i_owe_by_currency' => $owe,
             'credit_card_outstanding_by_currency' => $creditCard,

@@ -145,6 +145,69 @@ class ApiTest extends TestCase
         ])->assertOk()->assertJsonPath('status', 'full')->assertJsonPath('received_amount', 1000);
     }
 
+    public function test_salary_records_do_not_change_wealth_and_income_crud_does(): void
+    {
+        $u = $this->user();
+        $salaryId = $this->actingAs($u)->postJson('/api/salary', [
+            'month' => '2026-11', 'expected_amount' => 1000, 'received_amount' => 500, 'currency' => 'USD',
+        ])->assertCreated()->json('id');
+        $this->actingAs($u)->patchJson("/api/salary/$salaryId", ['received_amount' => 700])
+            ->assertOk()->assertJsonPath('received_amount', 700);
+        $this->actingAs($u)->postJson("/api/salary/$salaryId/payment", ['amount' => 300])
+            ->assertOk()->assertJsonPath('received_amount', 1000);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertOk()->assertJsonPath('wealth_by_currency', []);
+
+        $incomeId = $this->actingAs($u)->postJson('/api/income', [
+            'amount' => 700, 'currency' => 'USD', 'source' => 'Salary', 'date' => '2026-11-30',
+        ])->assertCreated()->json('id');
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 700);
+
+        $this->actingAs($u)->patchJson("/api/income/$incomeId", ['amount' => 950])
+            ->assertOk()->assertJsonPath('amount', 950);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 950);
+
+        $this->actingAs($u)->deleteJson("/api/income/$incomeId")->assertNoContent();
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency', []);
+    }
+
+    public function test_expense_crud_and_credit_card_settlement_update_wealth_once(): void
+    {
+        $u = $this->user();
+        $sources = $u->paymentSources()->get()->keyBy('type');
+        $this->actingAs($u)->postJson('/api/income', [
+            'amount' => 1000, 'currency' => 'USD', 'source' => 'Work', 'date' => '2026-12-01',
+        ])->assertCreated();
+
+        $expenseIds = [];
+        foreach (['cash' => 10, 'debit_card' => 20, 'credit_card' => 30] as $type => $amount) {
+            $expenseIds[$type] = $this->actingAs($u)->postJson('/api/expenses', [
+                'description' => 'Purchase', 'amount' => $amount, 'currency' => 'USD', 'date' => '2026-12-01',
+                'category' => 'Other', 'payment_source_id' => $sources[$type]->id,
+            ])->assertCreated()->json('id');
+        }
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 940)
+            ->assertJsonPath('credit_card_outstanding_by_currency.0.total', 30);
+
+        foreach (['cash' => 15, 'debit_card' => 25, 'credit_card' => 35] as $type => $amount) {
+            $this->actingAs($u)->patchJson("/api/expenses/{$expenseIds[$type]}", ['amount' => $amount])
+                ->assertOk()->assertJsonPath('amount', $amount);
+        }
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 925)
+            ->assertJsonPath('credit_card_outstanding_by_currency.0.total', 35);
+
+        $this->actingAs($u)->deleteJson('/api/expenses/'.$expenseIds['cash'])->assertNoContent();
+        $this->actingAs($u)->deleteJson('/api/expenses/'.$expenseIds['debit_card'])->assertNoContent();
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 965);
+
+        $this->actingAs($u)->postJson("/api/payment-sources/{$sources['credit_card']->id}/settle")
+            ->assertOk()->assertJsonPath('settled_count', 1);
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 965)
+            ->assertJsonCount(0, 'credit_card_outstanding_by_currency');
+
+        $this->actingAs($u)->deleteJson('/api/expenses/'.$expenseIds['credit_card'])->assertNoContent();
+        $this->actingAs($u)->getJson('/api/dashboard/summary')->assertJsonPath('wealth_by_currency.0.total', 1000);
+    }
+
     public function test_salary_month_is_unique_per_user_on_create_and_update(): void
     {
         $u = $this->user();

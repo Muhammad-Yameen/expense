@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Pencil, Plus, Trash2, TrendingUp } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { api, fieldErrors } from '../../lib/api'
-import { CURRENCIES, currentMonth, date, money, today } from '../../lib/format'
+import { CURRENCIES, currentMonth, date, money, monthLabel, today } from '../../lib/format'
 import { useApi, useApiMutation } from '../../lib/hooks'
 import { MonthPicker } from '../../components/finance'
 import { Button, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from '../../components/ui'
-import type { IncomeRecord } from '../../types'
+import type { IncomeRecord, SalaryRecord } from '../../types'
 
 export default function Income() {
   const [month, setMonth] = useState(currentMonth())
@@ -44,12 +44,16 @@ export default function Income() {
 
 function IncomeForm({ record, onClose }: { record: IncomeRecord | null; onClose: () => void }) {
   const { user } = useAuth()
+  const { data: salaries } = useApi<SalaryRecord[]>('/salary', undefined, !record)
+  const [suggestionDismissed, setSuggestionDismissed] = useState(false)
   const [form, setForm] = useState({
     source: record?.source ?? '', amount: record ? String(record.amount) : '', currency: record?.currency ?? user?.default_currency ?? 'USD',
     date: record?.date?.slice(0, 10) ?? today(), description: record?.description ?? '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const lastSalary = salaries?.[0]
+  const suggestedAmount = lastSalary ? (lastSalary.received_amount > 0 ? lastSalary.received_amount : lastSalary.expected_amount) : 0
   const save = useApiMutation((body: object) => (record ? api.patch(`/income/${record.id}`, body) : api.post('/income', body)),
     { invalidate: ['/income', '/dashboard'], success: record ? 'Income updated' : 'Income added', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })
 
@@ -59,6 +63,18 @@ function IncomeForm({ record, onClose }: { record: IncomeRecord | null; onClose:
     <Modal open onClose={onClose} title={record ? 'Edit income' : 'Add income'}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Source" error={errors.source}><Input value={form.source} onChange={set('source')} required autoFocus placeholder="e.g. Freelance project" /></Field>
+        {!record && lastSalary && suggestedAmount > 0 && !suggestionDismissed && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">
+            <span>Last salary ({monthLabel(lastSalary.month)}): {money(suggestedAmount, lastSalary.currency)}</span>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={() => {
+                setForm({ ...form, amount: String(suggestedAmount), currency: lastSalary.currency, source: form.source || 'Salary' })
+                setSuggestionDismissed(true)
+              }}>Use this amount</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSuggestionDismissed(true)}>Ignore</Button>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2"><Field label="Amount" error={errors.amount}><Input type="number" step="0.01" min="0.01" value={form.amount} onChange={set('amount')} required /></Field></div>
           <Field label="Currency"><Select value={form.currency} onChange={set('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
