@@ -37,7 +37,7 @@ class DashboardController extends Controller
             ->map(fn ($currency) => [
                 'currency' => $currency,
                 'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
-                    - (float) ($lent[$currency] ?? 0) - (float) ($borrowed[$currency] ?? 0), 2),
+                    - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2),
             ])->values();
         $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');

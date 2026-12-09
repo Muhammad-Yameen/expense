@@ -19,7 +19,7 @@ interface Summary {
 
 type Mode = 'month' | 'all' | 'range'
 
-const FALLBACK = ['#0d9488', '#f97316', '#3b82f6', '#a855f7', '#ef4444', '#eab308', '#ec4899', '#06b6d4']
+const FALLBACK = ['#4f46e5', '#f97316', '#3b82f6', '#a855f7', '#ef4444', '#eab308', '#ec4899', '#06b6d4']
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -67,7 +67,7 @@ export default function Dashboard() {
       {isLoading || !data ? <Loading /> : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <StatCard label="Cash in hand" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.cash_in_hand_by_currency} empty={money(0, mainCur)} />} sub="Income − expenses − money lent + money borrowed" />
+            <StatCard label="Wealth" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.cash_in_hand_by_currency} empty={money(0, mainCur)} />} sub="Income − expenses − money lent + money borrowed" />
             <StatCard label={`Spent ${periodWord}`} tone="rose" icon={<Receipt className="h-4 w-4" />} value={<Totals items={data.expenses_by_currency} empty={money(0, mainCur)} />} sub={`${data.expense_count} expenses`} />
             <StatCard label={`Income ${periodWord}`} tone="teal" icon={<TrendingUp className="h-4 w-4" />} value={<Totals items={data.income_by_currency} empty={money(0, mainCur)} />} />
             <StatCard label="Owed to you" tone="sky" icon={<ArrowDownLeft className="h-4 w-4" />} value={<Totals items={data.owed_to_me_by_currency} empty={money(0, mainCur)} />} sub="Not yet paid back" />
@@ -115,7 +115,7 @@ export default function Dashboard() {
                   <YAxis tickLine={false} axisLine={false} fontSize={12} width={60} />
                   <Tooltip formatter={(v) => money(Number(v), trend?.currency)} />
                   <Legend iconType="circle" />
-                  <Bar dataKey="income" name="Income" fill="#14b8a6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="income" name="Income" fill="#6366f1" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

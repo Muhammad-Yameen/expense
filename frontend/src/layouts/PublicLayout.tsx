@@ -14,7 +14,7 @@ export default function PublicLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/85 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-slate-200/60 bg-white/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link to="/"><Logo /></Link>
           <nav className="hidden items-center gap-8 md:flex">
@@ -22,11 +22,11 @@ export default function PublicLayout() {
           </nav>
           <div className="hidden items-center gap-3 md:flex">
             {user ? (
-              <Link to={homeFor(user)} className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Go to dashboard</Link>
+              <Link to={homeFor(user)} className="rounded-full bg-gradient-to-r from-brand-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-md shadow-brand-600/25 transition hover:shadow-lg hover:shadow-brand-600/30">Go to dashboard</Link>
             ) : (
               <>
                 <Link to="/login" className="text-sm font-medium text-slate-700 hover:text-slate-900">Log in</Link>
-                <Link to="/register" className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Get started free</Link>
+                <Link to="/register" className="rounded-full bg-gradient-to-r from-brand-600 to-violet-600 px-4 py-2 text-sm font-medium text-white shadow-md shadow-brand-600/25 transition hover:shadow-lg hover:shadow-brand-600/30">Get started free</Link>
               </>
             )}
           </div>

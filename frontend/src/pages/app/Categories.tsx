@@ -7,7 +7,7 @@ import { Button, EmptyState, Field, Input, Loading, Modal, PageHeader } from '..
 import type { Category } from '../../types'
 
 const ICONS = ['🍔', '🚗', '💡', '🎬', '❤️', '🛍️', '📚', '📦', '🏠', '✈️', '📱', '🎁', '👕', '🐾', '💊', '☕', '🏋️', '👶', '💼', '🧾']
-const COLORS = ['#f97316', '#3b82f6', '#eab308', '#a855f7', '#ef4444', '#ec4899', '#06b6d4', '#6b7280', '#22c55e', '#0d9488', '#8b5cf6', '#f43f5e']
+const COLORS = ['#f97316', '#3b82f6', '#eab308', '#a855f7', '#ef4444', '#ec4899', '#06b6d4', '#6b7280', '#22c55e', '#4f46e5', '#8b5cf6', '#f43f5e']
 
 export default function Categories() {
   const { data, isLoading } = useCategories()
@@ -36,7 +36,7 @@ export default function Categories() {
 }
 
 function CategoryForm({ category, onClose }: { category: Category | null; onClose: () => void }) {
-  const [form, setForm] = useState({ name: category?.name ?? '', icon: category?.icon ?? '📦', color: category?.color ?? '#0d9488' })
+  const [form, setForm] = useState({ name: category?.name ?? '', icon: category?.icon ?? '📦', color: category?.color ?? '#4f46e5' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = useApiMutation((body: object) => (category ? api.patch(`/categories/${category.id}`, body) : api.post('/categories', body)),
     { invalidate: ['/categories', '/expenses', '/plan-limits'], success: 'Category saved', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })

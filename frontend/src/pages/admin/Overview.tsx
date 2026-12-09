@@ -29,12 +29,12 @@ export default function Overview() {
         <Card title="Sign-ups, last 6 months" className="lg:col-span-2">
           <ResponsiveContainer width="100%" height={240}>
             <AreaChart data={data.signups_by_month.map((m) => ({ ...m, label: monthLabel(m.month).slice(0, 3) }))}>
-              <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#14b8a6" stopOpacity={0.35} /><stop offset="100%" stopColor="#14b8a6" stopOpacity={0} /></linearGradient></defs>
+              <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity={0.35} /><stop offset="100%" stopColor="#6366f1" stopOpacity={0} /></linearGradient></defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={30} />
               <Tooltip />
-              <Area type="monotone" dataKey="users" name="New users" stroke="#0d9488" fill="url(#g)" strokeWidth={2} />
+              <Area type="monotone" dataKey="users" name="New users" stroke="#4f46e5" fill="url(#g)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </Card>

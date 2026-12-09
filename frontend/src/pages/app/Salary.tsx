@@ -35,7 +35,7 @@ export default function Salary() {
                   <YAxis tickLine={false} axisLine={false} fontSize={12} width={60} />
                   <Tooltip /><Legend iconType="circle" />
                   <Bar dataKey="Expected" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Received" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Received" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </Card>
