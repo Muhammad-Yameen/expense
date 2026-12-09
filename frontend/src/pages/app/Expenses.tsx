@@ -100,10 +100,11 @@ function ExpenseForm({ expense, onClose }: { expense: Expense | null; onClose: (
           <Field label="Currency"><Select value={form.currency} onChange={set('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date" error={errors.date}><Input type="date" value={form.date} onChange={set('date')} required /></Field>
-          <Field label="Category" error={errors.category}>
+          <div className="col-span-1"><Field label="Date" error={errors.date}><Input type="date" value={form.date} onChange={set('date')} required /></Field></div>
+          <div className="col-span-1"><Field label="Category" error={errors.category}>
             <Select value={category} onChange={set('category')}>{cats?.map((c) => <option key={c.id} value={c.name}>{c.icon} {c.name}</option>)}</Select>
           </Field>
+        </div>
         </div>
         <Field label="Paid with">
           <Select value={sourceId} onChange={set('payment_source_id')}>
