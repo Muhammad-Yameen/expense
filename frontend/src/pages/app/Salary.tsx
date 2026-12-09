@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Briefcase, Pencil, Plus, Trash2 } from 'lucide-react'
+import { SalaryInfo } from '../../components/SalaryInfo'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../../auth/AuthContext'
 import { api, fieldErrors } from '../../lib/api'
@@ -20,7 +21,7 @@ export default function Salary() {
 
   return (
     <>
-      <PageHeader title="Salary" subtitle="What you expected each month, and what actually arrived." action={<Button onClick={() => setEditing('new')} className="w-full sm:w-auto"><Plus className="h-4 w-4" /> Add month</Button>} />
+      <PageHeader title={<>Salary <SalaryInfo /></>} subtitle="What you expected each month, and what actually arrived." action={<Button onClick={() => setEditing('new')} className="w-full sm:w-auto"><Plus className="h-4 w-4" /> Add month</Button>} />
       <LimitBanner module="salary" label="salary months" />
       {isLoading ? <Loading /> : !data?.length ? (
         <EmptyState icon={<Briefcase className="h-10 w-10" />} title="No salary records yet" text="Add a month to start tracking when your salary is paid late or in parts." action={<Button onClick={() => setEditing('new')}>Add month</Button>} />

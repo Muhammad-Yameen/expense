@@ -1,11 +1,11 @@
-import { useState, type ComponentType } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, MoreHorizontal, X, ExternalLink } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Logo'
 import { cx } from '../components/ui'
 
-export type NavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean }
+export type NavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean; info?: ReactNode }
 
 export default function DashboardLayout({ nav, area, bottomNav = [] }: { nav: NavItem[]; area: 'admin' | 'user'; bottomNav?: NavItem[] }) {
   const { user, logout } = useAuth()
@@ -22,14 +22,17 @@ export default function DashboardLayout({ nav, area, bottomNav = [] }: { nav: Na
       </div>
       {area === 'admin' && <p className="px-5 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Admin panel</p>}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {nav.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}
-            className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition',
-              area === 'admin'
-                ? (isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white')
-                : (isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'))}>
-            <Icon className="h-4 w-4" /> {label}
-          </NavLink>
+        {nav.map(({ to, label, icon: Icon, end, info }) => (
+          <div key={to} className="relative">
+            <NavLink to={to} end={end} onClick={() => setOpen(false)}
+              className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition', info ? 'pr-10' : false,
+                area === 'admin'
+                  ? (isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white')
+                  : (isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'))}>
+              <Icon className="h-4 w-4" /> {label}
+            </NavLink>
+            {info && <span className="absolute right-2 top-1/2 -translate-y-1/2">{info}</span>}
+          </div>
         ))}
       </nav>
       <div className={cx('border-t p-4', area === 'admin' ? 'border-white/10' : 'border-slate-200')}>

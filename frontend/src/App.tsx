@@ -7,6 +7,7 @@ import { GuestOnly, RequireAuth } from './auth/guards'
 import DashboardLayout, { type NavItem } from './layouts/DashboardLayout'
 import PublicLayout from './layouts/PublicLayout'
 import { Loading } from './components/ui'
+import { SalaryInfo } from './components/SalaryInfo'
 import Home from './pages/public/Home'
 import NotFound from './pages/NotFound'
 
@@ -43,7 +44,7 @@ const userNav: NavItem[] = [
   { to: '/app/expenses', label: 'Expenses', icon: Receipt },
   { to: '/app/income', label: 'Income', icon: TrendingUp },
   { to: '/app/debts', label: 'Debts', icon: ArrowLeftRight },
-  { to: '/app/salary', label: 'Salary', icon: Briefcase },
+  { to: '/app/salary', label: 'Salary', icon: Briefcase, info: <SalaryInfo size="sm" /> },
   { to: '/app/categories', label: 'Categories', icon: Tags },
   { to: '/app/payment-sources', label: 'Payment methods', icon: CreditCard },
   { to: '/app/subscription', label: 'Subscription', icon: Crown },
