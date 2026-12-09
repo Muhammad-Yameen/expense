@@ -21,8 +21,8 @@ export default function UsersAdmin() {
   return (
     <>
       <PageHeader title="Users" subtitle={data ? `${data.total} accounts` : undefined} action={<>
-        <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><Input className="w-64 pl-9" placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} /></div>
-        <Select className="w-36" value={role} onChange={(e) => { setRole(e.target.value); setPage(1) }}><option value="">All roles</option><option value="admin">Admins</option><option value="user">Users</option></Select>
+        <div className="relative w-full sm:w-auto"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><Input className="w-full pl-9 sm:w-64" placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} /></div>
+        <Select className="w-full sm:w-36" value={role} onChange={(e) => { setRole(e.target.value); setPage(1) }}><option value="">All roles</option><option value="admin">Admins</option><option value="user">Users</option></Select>
       </>} />
       {isLoading || !data ? <Loading /> : (
         <>

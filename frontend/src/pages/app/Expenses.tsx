@@ -24,11 +24,11 @@ export default function Expenses() {
       <PageHeader title="Expenses" subtitle={totals.length ? `Total: ${totals.map(([c, t]) => money(t, c)).join(' · ')}` : 'Everything you spent this month.'}
         action={<>
           <MonthPicker value={month} onChange={setMonth} />
-          <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-40">
+          <Select value={category} onChange={(e) => setCategory(e.target.value)} className="min-w-0 flex-1 sm:w-40 sm:flex-none">
             <option value="">All categories</option>
             {cats?.map((c) => <option key={c.id} value={c.name}>{c.icon} {c.name}</option>)}
           </Select>
-          <Button onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Add expense</Button>
+          <Button onClick={() => setEditing('new')} className="shrink-0"><Plus className="h-4 w-4" /> Add expense</Button>
         </>} />
       <LimitBanner module="expenses" label="expenses" />
       {isLoading ? <Loading /> : !data?.length ? (

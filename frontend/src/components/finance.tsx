@@ -6,11 +6,11 @@ import { useApiMutation, usePlanLimits } from '../lib/hooks'
 import type { CurrencyTotal } from '../types'
 import { Button } from './ui'
 
-export function MonthPicker({ value, onChange }: { value: string; onChange: (m: string) => void }) {
+export function MonthPicker({ value, onChange, className }: { value: string; onChange: (m: string) => void; className?: string }) {
   return (
-    <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+    <div className={`flex w-full items-center justify-between rounded-lg border border-slate-300 bg-white sm:inline-flex sm:w-auto ${className ?? ''}`}>
       <button className="px-2 py-2 text-slate-500 hover:text-slate-900" onClick={() => onChange(shiftMonth(value, -1))} aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
-      <span className="min-w-36 text-center text-sm font-medium">{monthLabel(value)}</span>
+      <span className="min-w-36 flex-1 text-center text-sm font-medium">{monthLabel(value)}</span>
       <button className="px-2 py-2 text-slate-500 hover:text-slate-900" onClick={() => onChange(shiftMonth(value, 1))} aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
     </div>
   )

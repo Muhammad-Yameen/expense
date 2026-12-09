@@ -13,7 +13,7 @@ export default function SubscriptionsAdmin() {
 
   return (
     <>
-      <PageHeader title="Subscriptions" action={<Select className="w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+      <PageHeader title="Subscriptions" action={<Select className="w-full sm:w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
         <option value="">All statuses</option><option value="active">Active</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option>
       </Select>} />
       {isLoading || !data ? <Loading /> : !data.data.length ? <EmptyState title="No subscriptions yet" /> : (

@@ -18,7 +18,7 @@ export default function Income() {
   return (
     <>
       <PageHeader title="Income" subtitle={totals.length ? `Total: ${totals.map(([c, t]) => money(t, c)).join(' · ')}` : 'Freelance work, bonuses, gifts and other money in.'}
-        action={<><MonthPicker value={month} onChange={setMonth} /><Button onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Add income</Button></>} />
+        action={<><MonthPicker value={month} onChange={setMonth} /><Button onClick={() => setEditing('new')} className="w-full sm:w-auto"><Plus className="h-4 w-4" /> Add income</Button></>} />
       {isLoading ? <Loading /> : !data?.length ? (
         <EmptyState icon={<TrendingUp className="h-10 w-10" />} title="No income this month" text="Track money coming in besides your salary." action={<Button onClick={() => setEditing('new')}>Add income</Button>} />
       ) : (

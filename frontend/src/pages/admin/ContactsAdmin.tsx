@@ -25,7 +25,7 @@ export default function ContactsAdmin() {
   return (
     <>
       <PageHeader title="Contact messages" subtitle="Messages sent from the website's contact form." action={
-        <Select className="w-36" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">All</option><option value="new">New</option><option value="read">Read</option><option value="replied">Replied</option></Select>} />
+        <Select className="w-full sm:w-36" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">All</option><option value="new">New</option><option value="read">Read</option><option value="replied">Replied</option></Select>} />
       {isLoading || !data ? <Loading /> : !data.data.length ? <EmptyState icon={<Mail className="h-10 w-10" />} title="No messages" /> : (
         <>
           <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

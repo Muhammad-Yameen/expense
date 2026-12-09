@@ -47,18 +47,18 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title={`Hello, ${user?.name?.split(' ')[0]}`} subtitle={`Here is ${periodText} at a glance.`} action={
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-1">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex w-full rounded-lg border border-slate-300 bg-white p-1 sm:inline-flex sm:w-auto">
             {([['month', 'Month'], ['all', 'All'], ['range', 'Date range']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setMode(k)} className={cx('rounded-md px-3 py-1 text-sm font-medium', mode === k ? 'bg-brand-700 text-white' : 'text-slate-600 hover:text-slate-900')}>{l}</button>
+              <button key={k} onClick={() => setMode(k)} className={cx('flex-1 whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium sm:flex-none', mode === k ? 'bg-brand-700 text-white' : 'text-slate-600 hover:text-slate-900')}>{l}</button>
             ))}
           </div>
           {mode === 'month' && <MonthPicker value={month} onChange={setMonth} />}
           {mode === 'range' && (
-            <div className="flex items-center gap-2">
-              <div className="w-36"><Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="min-w-0 flex-1 sm:w-36 sm:flex-none"><Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
               <span className="text-sm text-slate-500">to</span>
-              <div className="w-36"><Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+              <div className="min-w-0 flex-1 sm:w-36 sm:flex-none"><Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
             </div>
           )}
         </div>
