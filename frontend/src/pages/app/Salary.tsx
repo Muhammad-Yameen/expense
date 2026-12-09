@@ -83,7 +83,7 @@ function SalaryForm({ record, onClose }: { record: SalaryRecord | null; onClose:
   return (
     <Modal open onClose={onClose} title={record ? `Edit ${monthLabel(record.month)}` : 'Add salary month'}>
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Month" error={errors.month}><Input type="month" value={form.month} onChange={set('month')} required /></Field>
           <Field label="Currency"><Select value={form.currency} onChange={set('currency')}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
         </div>
