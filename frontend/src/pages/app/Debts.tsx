@@ -77,16 +77,16 @@ export default function Debts() {
           })}
         </div>
       )}
-      {editing && <DebtForm debt={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <DebtForm debt={editing === 'new' ? null : editing} defaultType={tab === 'owe' ? 'owe' : 'owed'} onClose={() => setEditing(null)} />}
       {returning && <ReturnForm debt={returning} onClose={() => setReturning(null)} />}
     </>
   )
 }
 
-function DebtForm({ debt, onClose }: { debt: Debt | null; onClose: () => void }) {
+function DebtForm({ debt, defaultType, onClose }: { debt: Debt | null; defaultType: Debt['type']; onClose: () => void }) {
   const { user } = useAuth()
   const [form, setForm] = useState({
-    person_name: debt?.person_name ?? '', type: debt?.type ?? 'owed', amount: debt ? String(debt.amount) : '',
+    person_name: debt?.person_name ?? '', type: debt?.type ?? defaultType, amount: debt ? String(debt.amount) : '',
     currency: debt?.currency ?? user?.default_currency ?? 'USD', date: debt?.date?.slice(0, 10) ?? today(), reason: debt?.reason ?? '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})

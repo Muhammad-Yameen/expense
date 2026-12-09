@@ -1,46 +1,75 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, Briefcase, CreditCard, Receipt, TrendingUp, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Banknote, Briefcase, CreditCard, Receipt, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../../auth/AuthContext'
-import { currentMonth, date, monthLabel, money } from '../../lib/format'
+import { currentMonth, date, monthLabel, money, today } from '../../lib/format'
 import { useApi, useCategories } from '../../lib/hooks'
 import { MonthPicker, Totals } from '../../components/finance'
-import { Card, EmptyState, Loading, PageHeader, StatCard } from '../../components/ui'
+import { Card, EmptyState, Input, Loading, PageHeader, StatCard, cx } from '../../components/ui'
 import type { CurrencyTotal, Expense, SalaryRecord } from '../../types'
 
 interface Summary {
   month: string; expense_count: number
-  expenses_by_currency: CurrencyTotal[]; income_by_currency: CurrencyTotal[]; wealth_by_currency: CurrencyTotal[]
+  expenses_by_currency: CurrencyTotal[]; income_by_currency: CurrencyTotal[]; cash_in_hand_by_currency: CurrencyTotal[]
   owed_to_me_by_currency: CurrencyTotal[]; i_owe_by_currency: CurrencyTotal[]; credit_card_outstanding_by_currency: CurrencyTotal[]
   salary: SalaryRecord | null; recent_expenses: Expense[]
+  salary_totals: { currency: string; expected_amount: number; received_amount: number; months: number }[]
 }
+
+type Mode = 'month' | 'all' | 'range'
 
 const FALLBACK = ['#0d9488', '#f97316', '#3b82f6', '#a855f7', '#ef4444', '#eab308', '#ec4899', '#06b6d4']
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const [mode, setMode] = useState<Mode>('month')
   const [month, setMonth] = useState(currentMonth())
-  const { data, isLoading } = useApi<Summary>('/dashboard/summary', { month })
-  const { data: byCat } = useApi<{ category: string; currency: string; total: number }[]>('/dashboard/expense-by-category', { month })
+  const [from, setFrom] = useState(`${currentMonth()}-01`)
+  const [to, setTo] = useState(today())
+  const rangeValid = !!from && !!to && from <= to
+  const params = mode === 'all' ? { all: 1 } : mode === 'range' ? { from, to } : { month }
+  const ready = mode !== 'range' || rangeValid
+  const { data, isLoading } = useApi<Summary>('/dashboard/summary', params, ready)
+  const { data: byCat } = useApi<{ category: string; currency: string; total: number }[]>('/dashboard/expense-by-category', params, ready)
   const { data: trend } = useApi<{ currency: string; months: { month: string; expenses: number; income: number }[] }>('/dashboard/monthly-trend')
   const { data: cats } = useCategories()
 
   const colorFor = (name: string, i: number) => cats?.find((c) => c.name === name)?.color ?? FALLBACK[i % FALLBACK.length]
   const mainCur = user?.default_currency ?? 'USD'
   const pie = (byCat ?? []).filter((r) => r.currency === mainCur)
-  const s = data?.salary
+  const s = mode === 'month' ? data?.salary : (data?.salary_totals.find((t) => t.currency === mainCur) ?? data?.salary_totals[0])
+  const otherSalary = mode === 'month' ? [] : (data?.salary_totals ?? []).filter((t) => t !== s)
+  const periodText = mode === 'all' ? 'all time' : mode === 'range' ? `${date(from)} – ${date(to)}` : monthLabel(month)
+  const periodWord = mode === 'all' ? 'all time' : mode === 'range' ? 'in this period' : 'this month'
   const salaryPct = s ? Math.min(100, Math.round((s.received_amount / s.expected_amount) * 100)) : 0
 
   return (
     <>
-      <PageHeader title={`Hello, ${user?.name?.split(' ')[0]}`} subtitle={`Here is ${monthLabel(month)} at a glance.`} action={<MonthPicker value={month} onChange={setMonth} />} />
+      <PageHeader title={`Hello, ${user?.name?.split(' ')[0]}`} subtitle={`Here is ${periodText} at a glance.`} action={
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-1">
+            {([['month', 'Month'], ['all', 'All'], ['range', 'Date range']] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setMode(k)} className={cx('rounded-md px-3 py-1 text-sm font-medium', mode === k ? 'bg-brand-700 text-white' : 'text-slate-600 hover:text-slate-900')}>{l}</button>
+            ))}
+          </div>
+          {mode === 'month' && <MonthPicker value={month} onChange={setMonth} />}
+          {mode === 'range' && (
+            <div className="flex items-center gap-2">
+              <div className="w-36"><Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
+              <span className="text-sm text-slate-500">to</span>
+              <div className="w-36"><Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+            </div>
+          )}
+        </div>
+      } />
+      {mode === 'range' && !rangeValid && <p className="mb-4 text-sm text-rose-600">Choose a start date that is on or before the end date.</p>}
       {isLoading || !data ? <Loading /> : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <StatCard label="Wealth" tone="violet" icon={<Wallet className="h-4 w-4" />} value={<Totals items={data.wealth_by_currency} empty={money(0, mainCur)} />} sub="All-time income minus expenses" />
-            <StatCard label="Spent this month" tone="rose" icon={<Receipt className="h-4 w-4" />} value={<Totals items={data.expenses_by_currency} empty={money(0, mainCur)} />} sub={`${data.expense_count} expenses`} />
-            <StatCard label="Income this month" tone="teal" icon={<TrendingUp className="h-4 w-4" />} value={<Totals items={data.income_by_currency} empty={money(0, mainCur)} />} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label="Cash in hand" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.cash_in_hand_by_currency} empty={money(0, mainCur)} />} sub="Income − expenses − money lent + money borrowed" />
+            <StatCard label={`Spent ${periodWord}`} tone="rose" icon={<Receipt className="h-4 w-4" />} value={<Totals items={data.expenses_by_currency} empty={money(0, mainCur)} />} sub={`${data.expense_count} expenses`} />
+            <StatCard label={`Income ${periodWord}`} tone="teal" icon={<TrendingUp className="h-4 w-4" />} value={<Totals items={data.income_by_currency} empty={money(0, mainCur)} />} />
             <StatCard label="Owed to you" tone="sky" icon={<ArrowDownLeft className="h-4 w-4" />} value={<Totals items={data.owed_to_me_by_currency} empty={money(0, mainCur)} />} sub="Not yet paid back" />
             <StatCard label="You owe" tone="amber" icon={<ArrowUpRight className="h-4 w-4" />} value={<Totals items={data.i_owe_by_currency} empty={money(0, mainCur)} />} sub="Still to repay" />
           </div>
@@ -49,16 +78,17 @@ export default function Dashboard() {
             <Card title="Salary" className="lg:col-span-1" action={<Link to="/app/salary" className="text-sm text-brand-700">Open</Link>}>
               {s ? (
                 <>
-                  <div className="flex items-center gap-2 text-slate-500"><Briefcase className="h-4 w-4" /> {monthLabel(s.month)}</div>
+                  <div className="flex items-center gap-2 text-slate-500"><Briefcase className="h-4 w-4" /> {'month' in s ? monthLabel(s.month) : `${s.months} ${s.months === 1 ? 'month' : 'months'} · ${periodText}`}</div>
                   <p className="mt-3 text-2xl font-semibold">{money(s.received_amount, s.currency)}</p>
                   <p className="text-sm text-slate-500">of {money(s.expected_amount, s.currency)} expected</p>
                   <div className="mt-4 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${salaryPct}%` }} /></div>
                   <p className="mt-2 text-xs text-slate-500">{salaryPct}% received{s.expected_amount > s.received_amount && `, ${money(s.expected_amount - s.received_amount, s.currency)} still due`}</p>
+                  {otherSalary.map((t) => <p key={t.currency} className="mt-2 text-xs text-slate-500">Also {money(t.received_amount, t.currency)} of {money(t.expected_amount, t.currency)} in {t.currency}</p>)}
                 </>
-              ) : <p className="text-sm text-slate-500">No salary record for this month. <Link to="/app/salary" className="text-brand-700">Add one</Link></p>}
+              ) : <p className="text-sm text-slate-500">No salary record for {mode === 'month' ? 'this month' : periodText}. <Link to="/app/salary" className="text-brand-700">Add one</Link></p>}
             </Card>
             <Card title="Credit cards" action={<Link to="/app/payment-sources" className="text-sm text-brand-700">Open</Link>}>
-              <div className="flex items-center gap-2 text-slate-500"><CreditCard className="h-4 w-4" /> Unpaid on cards</div>
+              <div className="flex items-center gap-2 text-slate-500"><CreditCard className="h-4 w-4" /> Unpaid on cards {periodWord}</div>
               <p className="mt-3 text-2xl font-semibold"><Totals items={data.credit_card_outstanding_by_currency} empty={money(0, mainCur)} /></p>
               <p className="mt-2 text-sm text-slate-500">Clear it from Payment methods when you pay your bill.</p>
             </Card>
@@ -72,7 +102,7 @@ export default function Dashboard() {
                     <Tooltip formatter={(v) => money(Number(v), mainCur)} />
                   </PieChart>
                 </ResponsiveContainer>
-              ) : <p className="py-10 text-center text-sm text-slate-500">No spending in {mainCur} this month.</p>}
+              ) : <p className="py-10 text-center text-sm text-slate-500">No spending in {mainCur} {periodWord}.</p>}
             </Card>
           </div>
 
@@ -103,7 +133,7 @@ export default function Dashboard() {
                     </li>
                   ))}
                 </ul>
-              ) : <EmptyState title="No expenses yet" action={<Link to="/app/expenses" className="text-sm text-brand-700">Add your first</Link>} />}
+              ) : <EmptyState title={`No expenses ${periodWord}`} action={<Link to="/app/expenses" className="text-sm text-brand-700">Add your first</Link>} />}
             </Card>
           </div>
         </div>
