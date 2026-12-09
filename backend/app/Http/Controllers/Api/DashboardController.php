@@ -10,17 +10,16 @@ class DashboardController extends Controller
 {
     public function summary(Request $request)
     {
-        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
         $user = $request->user();
-        $month = $request->input('month', Month::current());
-        $range = Month::range($month);
+        [$range, $month] = $this->period($request);
+        $inRange = fn ($q) => $range ? $q->whereBetween('date', $range) : $q;
 
         $byCurrency = fn ($q, string $col = 'amount') => $q->selectRaw("currency, SUM($col) as total, COUNT(*) as count")
             ->groupBy('currency')->orderBy('currency')->get()
             ->map(fn ($r) => ['currency' => $r->currency, 'total' => round((float) $r->total, 2), 'count' => (int) $r->count])->values();
 
-        $expenses = $byCurrency($user->expenses()->whereBetween('date', $range));
-        $income = $byCurrency($user->incomeRecords()->whereBetween('date', $range));
+        $expenses = $byCurrency($inRange($user->expenses()));
+        $income = $byCurrency($inRange($user->incomeRecords()));
         $incomeTotals = $user->incomeRecords()
             ->selectRaw('currency, SUM(amount) as total')
             ->groupBy('currency')
@@ -29,39 +28,62 @@ class DashboardController extends Controller
             ->selectRaw('currency, SUM(amount) as total')
             ->groupBy('currency')
             ->pluck('total', 'currency');
-        $wealth = $incomeTotals->keys()->merge($expenseTotals->keys())->unique()->sort()
+        // Cash in hand: all-time income minus expenses, minus money lent out, plus money borrowed (outstanding).
+        $outstanding = fn (string $type) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
+            ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
+        $lent = $outstanding('owed');
+        $borrowed = $outstanding('owe');
+        $cash = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($lent->keys())->merge($borrowed->keys())->unique()->sort()
             ->map(fn ($currency) => [
                 'currency' => $currency,
-                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0), 2),
+                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
+                    - (float) ($lent[$currency] ?? 0) - (float) ($borrowed[$currency] ?? 0), 2),
             ])->values();
-        $owed = $byCurrency($user->debts()->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
-        $owe = $byCurrency($user->debts()->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
-        $creditCard = $byCurrency($user->expenses()->where('credit_card_settled', false)
+        $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
+        $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
+        $creditCard = $byCurrency($inRange($user->expenses())->where('credit_card_settled', false)
             ->whereHas('paymentSource', fn ($q) => $q->where('type', 'credit_card')));
 
         $salary = $user->salaryRecords()->where('month', $month)->first();
+        $salaryQuery = $user->salaryRecords();
+        if ($range) {
+            $salaryQuery->whereBetween('month', [substr($range[0], 0, 7), substr($range[1], 0, 7)]);
+        }
+        $salaryTotals = $salaryQuery
+            ->selectRaw('currency, SUM(expected_amount) as expected, SUM(received_amount) as received, COUNT(*) as months')
+            ->groupBy('currency')->orderBy('currency')->get()
+            ->map(fn ($r) => [
+                'currency' => $r->currency,
+                'expected_amount' => round((float) $r->expected, 2),
+                'received_amount' => round((float) $r->received, 2),
+                'months' => (int) $r->months,
+            ])->values();
 
         return [
             'month' => $month,
             'expense_count' => $expenses->sum('count'),
             'expenses_by_currency' => $expenses,
             'income_by_currency' => $income,
-            'wealth_by_currency' => $wealth,
+            'cash_in_hand_by_currency' => $cash,
             'owed_to_me_by_currency' => $owed,
             'i_owe_by_currency' => $owe,
             'credit_card_outstanding_by_currency' => $creditCard,
             'salary' => $salary,
-            'recent_expenses' => $user->expenses()->with('paymentSource:id,name,type')
+            'salary_totals' => $salaryTotals,
+            'recent_expenses' => $inRange($user->expenses())->with('paymentSource:id,name,type')
                 ->orderByDesc('date')->orderByDesc('id')->limit(5)->get(),
         ];
     }
 
     public function expenseByCategory(Request $request)
     {
-        $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
-        $range = Month::range($request->input('month', Month::current()));
+        [$range] = $this->period($request);
+        $query = $request->user()->expenses();
+        if ($range) {
+            $query->whereBetween('date', $range);
+        }
 
-        return $request->user()->expenses()->whereBetween('date', $range)
+        return $query
             ->selectRaw('category, currency, SUM(amount) as total, COUNT(*) as count')
             ->groupBy('category', 'currency')->orderByDesc('total')->get()
             ->map(fn ($r) => ['category' => $r->category, 'currency' => $r->currency, 'total' => round((float) $r->total, 2), 'count' => (int) $r->count]);
@@ -82,6 +104,31 @@ class DashboardController extends Controller
             ];
         }
         return ['currency' => $user->default_currency, 'months' => $out];
+    }
+
+    /**
+     * The dashboard period: ?month=YYYY-MM (default: this month), ?all=1, or ?from=YYYY-MM-DD&to=YYYY-MM-DD.
+     *
+     * @return array{0: array{0:string,1:string}|null, 1: string} date range (null = all time) and the month whose salary to show
+     */
+    private function period(Request $request): array
+    {
+        $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+            'all' => ['nullable', 'boolean'],
+            'from' => ['nullable', 'date_format:Y-m-d', 'required_with:to'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'required_with:from', 'after_or_equal:from'],
+        ]);
+
+        if ($request->boolean('all')) {
+            return [null, Month::current()];
+        }
+        if ($request->filled('from')) {
+            $to = $request->input('to');
+            return [[$request->input('from'), $to], substr($to, 0, 7)];
+        }
+        $month = $request->input('month', Month::current());
+        return [Month::range($month), $month];
     }
 
     public function salaryHistory(Request $request)
