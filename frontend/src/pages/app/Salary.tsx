@@ -6,7 +6,7 @@ import { api, fieldErrors } from '../../lib/api'
 import { CURRENCIES, currentMonth, date, monthLabel, money } from '../../lib/format'
 import { useApi, useApiMutation } from '../../lib/hooks'
 import { LimitBanner } from '../../components/finance'
-import { Badge, Button, Card, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea, TruncatedText } from '../../components/ui'
 import type { SalaryRecord } from '../../types'
 
 const badge = { pending: <Badge color="amber">Not paid</Badge>, partial: <Badge color="blue">Partly paid</Badge>, full: <Badge color="green">Paid in full</Badge> }
@@ -40,7 +40,7 @@ export default function Salary() {
               </ResponsiveContainer>
             </Card>
           )}
-          <Table head={['Month', 'Expected', 'Received', 'Still due', 'Status', 'Last paid', '']}>
+          <Table head={['Month', 'Expected', 'Received', 'Still due', 'Status', 'Note', 'Last paid', '']}>
             {data.map((s) => (
               <tr key={s.id} className="hover:bg-slate-50">
                 <Td className="font-medium">{monthLabel(s.month)}</Td>
@@ -48,6 +48,7 @@ export default function Salary() {
                 <Td className="font-semibold">{money(s.received_amount, s.currency)}</Td>
                 <Td className={s.expected_amount > s.received_amount ? 'text-rose-600' : 'text-slate-400'}>{money(Math.max(0, s.expected_amount - s.received_amount), s.currency)}</Td>
                 <Td>{badge[s.status]}</Td>
+                <Td className="text-slate-500"><TruncatedText text={s.notes} /></Td>
                 <Td className="text-slate-500">{date(s.received_date)}</Td>
                 <Td className="whitespace-nowrap text-right">
                   {s.status !== 'full' && <Button size="sm" variant="secondary" onClick={() => setAdding(s)}>Add payment</Button>}

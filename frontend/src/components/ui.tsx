@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Loader2, X } from 'lucide-react'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -169,5 +169,46 @@ export function ConfirmButton({ onConfirm, children, message = 'Are you sure?', 
     <Button variant="ghost" size="sm" loading={loading} className="text-rose-600 hover:bg-rose-50" onClick={() => { if (confirm(message)) onConfirm() }}>
       {children}
     </Button>
+  )
+}
+
+/** Text cut to `max` characters with "…"; hover shows the full text, click/tap opens it in a popover. */
+export function TruncatedText({ text, max = 30 }: { text?: string | null; max?: number }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!pos) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : e.type !== 'mousedown' || !ref.current?.contains(e.target as Node)) setPos(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close)
+      window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close)
+    }
+  }, [pos])
+  const toggle = () => {
+    if (pos) return setPos(null)
+    const r = ref.current!.getBoundingClientRect()
+    setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 272)) })
+  }
+
+  if (!text) return null
+  if (text.length <= max) return <span>{text}</span>
+  return (
+    <span ref={ref} className="inline-block">
+      <button type="button" title={text} onClick={toggle} aria-expanded={!!pos}
+        className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:text-slate-800">
+        {text.slice(0, max).trimEnd()}…
+      </button>
+      {pos && (
+        <span role="tooltip" style={pos} className="fixed z-40 block w-64 max-w-[80vw] whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700 shadow-lg">
+          {text}
+        </span>
+      )}
+    </span>
   )
 }
