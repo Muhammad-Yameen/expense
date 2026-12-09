@@ -23,6 +23,24 @@ body { @apply bg-slate-50 text-slate-800; }
   }
 }
 
+/* iOS Safari draws date/month/time fields with a native style that ignores width and
+   makes them taller or wider than other fields, so they spill out of forms. */
+input[type="date"],
+input[type="month"],
+input[type="time"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.5rem;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
+
 .scroll-reveal {
   opacity: 0;
   transform: translateY(22px);
