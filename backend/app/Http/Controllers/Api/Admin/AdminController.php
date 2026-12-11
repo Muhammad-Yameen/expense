@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdSetting;
 use App\Models\ContactSubmission;
 use App\Models\Expense;
+use App\Models\OcrSetting;
 use App\Models\PlanLimit;
 use App\Models\ReferralEarning;
 use App\Models\SeoSetting;
@@ -236,6 +237,22 @@ class AdminController extends Controller
             'ad_unlock_amount' => ['sometimes', 'integer', 'between:1,1000'],
         ]);
         $s = $this->adSettings();
+        $s->update($data);
+        return $s;
+    }
+
+    // ── Receipt scan (OCR) ────────────────────────────────────────────────
+    public function ocrSettings()
+    {
+        return OcrSetting::query()->firstOrCreate([], ['api_key' => null]);
+    }
+
+    public function updateOcrSettings(Request $request)
+    {
+        $data = $request->validate([
+            'api_key' => ['nullable', 'string', 'max:255'],
+        ]);
+        $s = $this->ocrSettings();
         $s->update($data);
         return $s;
     }

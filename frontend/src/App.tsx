@@ -1,13 +1,14 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
-  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, LayoutDashboard, Megaphone, Receipt, Search, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
+  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, LayoutDashboard, Megaphone, Receipt, ScanLine, Search, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
 } from 'lucide-react'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import DashboardLayout, { type NavItem } from './layouts/DashboardLayout'
 import PublicLayout from './layouts/PublicLayout'
 import { Loading } from './components/ui'
 import { SalaryInfo } from './components/SalaryInfo'
+import { FEATURES } from './lib/features'
 import Home from './pages/public/Home'
 import NotFound from './pages/NotFound'
 
@@ -38,13 +39,14 @@ const SeoAdmin = lazy(() => import('./pages/admin/SeoAdmin'))
 const ContactsAdmin = lazy(() => import('./pages/admin/ContactsAdmin'))
 const PlanLimitsAdmin = lazy(() => import('./pages/admin/PlanLimitsAdmin'))
 const AdsAdmin = lazy(() => import('./pages/admin/AdsAdmin'))
+const ScanAdmin = lazy(() => import('./pages/admin/ScanAdmin'))
 
 const userNav: NavItem[] = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/expenses', label: 'Expenses', icon: Receipt },
   { to: '/app/income', label: 'Income', icon: TrendingUp },
   { to: '/app/debts', label: 'Debts', icon: ArrowLeftRight },
-  { to: '/app/salary', label: 'Salary', icon: Briefcase, info: <SalaryInfo size="sm" /> },
+  ...(FEATURES.salary ? [{ to: '/app/salary', label: 'Salary', icon: Briefcase, info: <SalaryInfo size="sm" /> }] : []),
   { to: '/app/categories', label: 'Categories', icon: Tags },
   { to: '/app/payment-sources', label: 'Payment methods', icon: CreditCard },
   { to: '/app/subscription', label: 'Subscription', icon: Crown },
@@ -68,6 +70,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/seo', label: 'SEO', icon: Search },
   { to: '/admin/plan-limits', label: 'Plan limits', icon: SlidersHorizontal },
   { to: '/admin/ads', label: 'Ads', icon: Megaphone },
+  { to: '/admin/scan', label: 'Receipt scan', icon: ScanLine },
 ]
 
 const adminBottomNav: NavItem[] = [
@@ -102,7 +105,7 @@ export default function App() {
               <Route path="expenses" element={<Expenses />} />
               <Route path="income" element={<Income />} />
               <Route path="debts" element={<Debts />} />
-              <Route path="salary" element={<Salary />} />
+              {FEATURES.salary && <Route path="salary" element={<Salary />} />}
               <Route path="categories" element={<Categories />} />
               <Route path="payment-sources" element={<PaymentSources />} />
               <Route path="subscription" element={<Subscription />} />
@@ -121,6 +124,7 @@ export default function App() {
               <Route path="seo" element={<SeoAdmin />} />
               <Route path="plan-limits" element={<PlanLimitsAdmin />} />
               <Route path="ads" element={<AdsAdmin />} />
+              <Route path="scan" element={<ScanAdmin />} />
             </Route>
           </Route>
 

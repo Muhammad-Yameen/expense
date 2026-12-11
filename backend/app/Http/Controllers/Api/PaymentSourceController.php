@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentSource;
 use App\Services\DefaultUserData;
+use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,7 @@ class PaymentSourceController extends Controller
         return $user->paymentSources()->orderBy('id')->get()->map(fn ($s) => $this->format($s));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, PlanLimitService $limits)
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
@@ -30,6 +31,10 @@ class PaymentSourceController extends Controller
             'color' => ['nullable', 'string', 'max:16'],
             'is_default' => ['sometimes', 'boolean'],
         ]);
+        $check = $limits->check($request->user(), 'payment_sources');
+        if (! $check['allowed']) {
+            return response()->json(['message' => 'You have reached the free plan limit for payment methods.', 'error' => 'limit_exceeded'] + $check, 403);
+        }
         $data['icon'] ??= DefaultUserData::TYPE_ICONS[$data['type']];
         $data['color'] ??= DefaultUserData::TYPE_COLORS[$data['type']];
 

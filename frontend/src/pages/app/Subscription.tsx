@@ -3,7 +3,10 @@ import { api } from '../../lib/api'
 import { date, money } from '../../lib/format'
 import { useApi, useApiMutation } from '../../lib/hooks'
 import { Alert, Badge, Button, Card, Loading, PageHeader } from '../../components/ui'
+import { FEATURES } from '../../lib/features'
 import type { ModuleLimit, Pricing, Subscription as Sub } from '../../types'
+
+const LABELS: Record<string, string> = { payment_sources: 'Payment methods' }
 
 export default function Subscription() {
   const { data: current, isLoading } = useApi<{ plan: string; subscription: Sub | null }>('/subscriptions/current')
@@ -33,8 +36,8 @@ export default function Subscription() {
             </div>
           ) : (
             <div className="mt-4 space-y-2 text-sm">
-              {limits && Object.entries(limits).map(([m, l]) => (
-                <p key={m} className="flex justify-between capitalize text-slate-600"><span>{m}</span><span>{l.limit === null ? 'Unlimited' : `${l.current} / ${l.limit + l.adCreditsRemaining}`}</span></p>
+              {limits && Object.entries(limits).filter(([m]) => m !== 'salary' || FEATURES.salary).map(([m, l]) => (
+                <p key={m} className="flex justify-between capitalize text-slate-600"><span>{LABELS[m] ?? m}</span><span>{l.limit === null ? 'Unlimited' : `${l.current} / ${l.limit + l.adCreditsRemaining}`}</span></p>
               ))}
             </div>
           )}

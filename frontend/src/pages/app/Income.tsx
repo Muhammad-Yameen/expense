@@ -4,21 +4,23 @@ import { useAuth } from '../../auth/AuthContext'
 import { api, fieldErrors } from '../../lib/api'
 import { CURRENCIES, currentMonth, date, money, monthLabel, today } from '../../lib/format'
 import { useApi, useApiMutation } from '../../lib/hooks'
-import { MonthPicker } from '../../components/finance'
+import { LimitBanner, MonthPicker } from '../../components/finance'
 import { Button, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Table, Td, Textarea } from '../../components/ui'
+import { FEATURES } from '../../lib/features'
 import type { IncomeRecord, SalaryRecord } from '../../types'
 
 export default function Income() {
   const [month, setMonth] = useState(currentMonth())
   const [editing, setEditing] = useState<IncomeRecord | 'new' | null>(null)
   const { data, isLoading } = useApi<IncomeRecord[]>('/income', { month })
-  const del = useApiMutation((id: number) => api.delete(`/income/${id}`), { invalidate: ['/income', '/dashboard'], success: 'Income deleted' })
+  const del = useApiMutation((id: number) => api.delete(`/income/${id}`), { invalidate: ['/income', '/dashboard', '/plan-limits'], success: 'Income deleted' })
   const totals = Object.entries((data ?? []).reduce<Record<string, number>>((a, e) => ({ ...a, [e.currency]: (a[e.currency] ?? 0) + e.amount }), {}))
 
   return (
     <>
       <PageHeader title="Income" subtitle={totals.length ? `Total: ${totals.map(([c, t]) => money(t, c)).join(' · ')}` : 'Freelance work, bonuses, gifts and other money in.'}
         action={<><MonthPicker value={month} onChange={setMonth} /><Button onClick={() => setEditing('new')} className="w-full sm:w-auto"><Plus className="h-4 w-4" /> Add income</Button></>} />
+      <LimitBanner module="income" label="income records" />
       {isLoading ? <Loading /> : !data?.length ? (
         <EmptyState icon={<TrendingUp className="h-10 w-10" />} title="No income this month" text="Track money coming in besides your salary." action={<Button onClick={() => setEditing('new')}>Add income</Button>} />
       ) : (
@@ -44,7 +46,7 @@ export default function Income() {
 
 function IncomeForm({ record, onClose }: { record: IncomeRecord | null; onClose: () => void }) {
   const { user } = useAuth()
-  const { data: salaries } = useApi<SalaryRecord[]>('/salary', undefined, !record)
+  const { data: salaries } = useApi<SalaryRecord[]>('/salary', undefined, FEATURES.salary && !record)
   const [suggestionDismissed, setSuggestionDismissed] = useState(false)
   const [form, setForm] = useState({
     source: record?.source ?? '', amount: record ? String(record.amount) : '', currency: record?.currency ?? user?.default_currency ?? 'USD',
@@ -55,7 +57,7 @@ function IncomeForm({ record, onClose }: { record: IncomeRecord | null; onClose:
   const lastSalary = salaries?.[0]
   const suggestedAmount = lastSalary ? (lastSalary.received_amount > 0 ? lastSalary.received_amount : lastSalary.expected_amount) : 0
   const save = useApiMutation((body: object) => (record ? api.patch(`/income/${record.id}`, body) : api.post('/income', body)),
-    { invalidate: ['/income', '/dashboard'], success: record ? 'Income updated' : 'Income added', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })
+    { invalidate: ['/income', '/dashboard', '/plan-limits'], success: record ? 'Income updated' : 'Income added', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })
 
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate({ ...form, amount: Number(form.amount), description: form.description || null }) }
 

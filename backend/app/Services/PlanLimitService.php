@@ -12,24 +12,20 @@ use App\Models\User;
  */
 class PlanLimitService
 {
-    public const MODULES = ['expenses', 'debts', 'salary', 'categories'];
+    public const MODULES = ['expenses', 'debts', 'salary', 'categories', 'income', 'payment_sources'];
     public const PLAN_TYPES = ['free', 'monthly', 'yearly'];
 
-    public const DEFAULT_FREE_LIMITS = ['expenses' => 10, 'debts' => 5, 'salary' => 3, 'categories' => 10];
+    public const DEFAULT_FREE_LIMITS = ['expenses' => 10, 'debts' => 5, 'salary' => 3, 'categories' => 10, 'income' => 10, 'payment_sources' => 10];
 
+    /** Idempotent per (module, plan_type): safe to call again after MODULES gains an entry. */
     public static function ensureDefaults(): void
     {
-        if (PlanLimit::query()->exists()) {
-            return;
-        }
         foreach (self::PLAN_TYPES as $plan) {
             foreach (self::MODULES as $module) {
-                PlanLimit::create([
-                    'module' => $module,
-                    'plan_type' => $plan,
-                    'max_records' => $plan === 'free' ? self::DEFAULT_FREE_LIMITS[$module] : null,
-                    'is_premium' => $plan !== 'free',
-                ]);
+                PlanLimit::firstOrCreate(
+                    ['module' => $module, 'plan_type' => $plan],
+                    ['max_records' => $plan === 'free' ? self::DEFAULT_FREE_LIMITS[$module] : null, 'is_premium' => $plan !== 'free'],
+                );
             }
         }
     }
@@ -41,6 +37,8 @@ class PlanLimitService
             'debts' => $user->debts()->count(),
             'salary' => $user->salaryRecords()->count(),
             'categories' => $user->categories()->count(),
+            'income' => $user->incomeRecords()->count(),
+            'payment_sources' => $user->paymentSources()->count(),
         };
     }
 

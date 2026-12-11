@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\PaymentSourceController;
 use App\Http\Controllers\Api\PlanLimitController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PublicController;
+use App\Http\Controllers\Api\PushTokenController;
+use App\Http\Controllers\Api\ReceiptScanController;
 use App\Http\Controllers\Api\SalaryController;
 use App\Http\Controllers\Api\SubscriptionController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +47,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'changePassword']);
     Route::get('/profile/referrals', [ProfileController::class, 'referrals']);
 
+    Route::post('/push-token', [PushTokenController::class, 'store']);
+    Route::delete('/push-token', [PushTokenController::class, 'destroy']);
+    Route::post('/push-token/test', [PushTokenController::class, 'test']);
+
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
     Route::get('/dashboard/expense-by-category', [DashboardController::class, 'expenseByCategory']);
     Route::get('/dashboard/monthly-trend', [DashboardController::class, 'monthlyTrend']);
@@ -54,6 +60,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('payment-sources', PaymentSourceController::class);
     Route::post('/payment-sources/{paymentSource}/settle', [PaymentSourceController::class, 'settle']);
     Route::apiResource('expenses', ExpenseController::class);
+    Route::get('/receipts/scan-config', [ReceiptScanController::class, 'config']);
+    Route::post('/receipts/scan', [ReceiptScanController::class, 'scan'])->middleware('throttle:20,1');
     Route::apiResource('income', IncomeController::class)->except('show')->parameters(['income' => 'income']);
     Route::apiResource('debts', DebtController::class);
     Route::post('/debts/{debt}/settle', [DebtController::class, 'settle']);
@@ -93,5 +101,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/plan-limits', 'updatePlanLimits');
         Route::get('/ad-settings', 'adSettings');
         Route::put('/ad-settings', 'updateAdSettings');
+        Route::get('/ocr-settings', 'ocrSettings');
+        Route::put('/ocr-settings', 'updateOcrSettings');
     });
 });

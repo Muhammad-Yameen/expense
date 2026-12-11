@@ -7,6 +7,7 @@ import { currentMonth, date, monthLabel, money, today } from '../../lib/format'
 import { useApi, useCategories } from '../../lib/hooks'
 import { MonthPicker, Totals } from '../../components/finance'
 import { Card, EmptyState, Input, Loading, PageHeader, StatCard, cx } from '../../components/ui'
+import { FEATURES } from '../../lib/features'
 import type { CurrencyTotal, Expense, SalaryRecord } from '../../types'
 
 interface Summary {
@@ -75,18 +76,20 @@ export default function Dashboard() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card title="Salary" className="lg:col-span-1" action={<Link to="/app/salary" className="text-sm text-brand-700">Open</Link>}>
-              {s ? (
-                <>
-                  <div className="flex items-center gap-2 text-slate-500"><Briefcase className="h-4 w-4" /> {'month' in s ? monthLabel(s.month) : `${s.months} ${s.months === 1 ? 'month' : 'months'} · ${periodText}`}</div>
-                  <p className="mt-3 text-2xl font-semibold">{money(s.received_amount, s.currency)}</p>
-                  <p className="text-sm text-slate-500">of {money(s.expected_amount, s.currency)} expected</p>
-                  <div className="mt-4 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${salaryPct}%` }} /></div>
-                  <p className="mt-2 text-xs text-slate-500">{salaryPct}% received{s.expected_amount > s.received_amount && `, ${money(s.expected_amount - s.received_amount, s.currency)} still due`}</p>
-                  {otherSalary.map((t) => <p key={t.currency} className="mt-2 text-xs text-slate-500">Also {money(t.received_amount, t.currency)} of {money(t.expected_amount, t.currency)} in {t.currency}</p>)}
-                </>
-              ) : <p className="text-sm text-slate-500">No salary record for {mode === 'month' ? 'this month' : periodText}. <Link to="/app/salary" className="text-brand-700">Add one</Link></p>}
-            </Card>
+            {FEATURES.salary && (
+              <Card title="Salary" className="lg:col-span-1" action={<Link to="/app/salary" className="text-sm text-brand-700">Open</Link>}>
+                {s ? (
+                  <>
+                    <div className="flex items-center gap-2 text-slate-500"><Briefcase className="h-4 w-4" /> {'month' in s ? monthLabel(s.month) : `${s.months} ${s.months === 1 ? 'month' : 'months'} · ${periodText}`}</div>
+                    <p className="mt-3 text-2xl font-semibold">{money(s.received_amount, s.currency)}</p>
+                    <p className="text-sm text-slate-500">of {money(s.expected_amount, s.currency)} expected</p>
+                    <div className="mt-4 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${salaryPct}%` }} /></div>
+                    <p className="mt-2 text-xs text-slate-500">{salaryPct}% received{s.expected_amount > s.received_amount && `, ${money(s.expected_amount - s.received_amount, s.currency)} still due`}</p>
+                    {otherSalary.map((t) => <p key={t.currency} className="mt-2 text-xs text-slate-500">Also {money(t.received_amount, t.currency)} of {money(t.expected_amount, t.currency)} in {t.currency}</p>)}
+                  </>
+                ) : <p className="text-sm text-slate-500">No salary record for {mode === 'month' ? 'this month' : periodText}. <Link to="/app/salary" className="text-brand-700">Add one</Link></p>}
+              </Card>
+            )}
             <Card title="Credit cards" action={<Link to="/app/payment-sources" className="text-sm text-brand-700">Open</Link>}>
               <div className="flex items-center gap-2 text-slate-500"><CreditCard className="h-4 w-4" /> Unpaid on cards {periodWord}</div>
               <p className="mt-3 text-2xl font-semibold"><Totals items={data.credit_card_outstanding_by_currency} empty={money(0, mainCur)} /></p>

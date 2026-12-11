@@ -23,7 +23,7 @@ export function Totals({ items, empty = '0' }: { items?: CurrencyTotal[]; empty?
 }
 
 /** Shows how many free-plan records are left, with a way to get more. */
-export function LimitBanner({ module, label }: { module: 'expenses' | 'debts' | 'salary' | 'categories'; label: string }) {
+export function LimitBanner({ module, label }: { module: 'expenses' | 'debts' | 'salary' | 'categories' | 'income' | 'payment_sources'; label: string }) {
   const { data } = usePlanLimits()
   const unlock = useApiMutation(() => api.post(`/ads/unlock/${module}`), { invalidate: ['/plan-limits'], success: 'Extra records unlocked. Thanks for watching!' })
   const l = data?.[module]

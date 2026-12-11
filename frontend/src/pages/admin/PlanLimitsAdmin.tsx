@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import { useApi, useApiMutation } from '../../lib/hooks'
 import { Button, Card, Input, Loading, PageHeader } from '../../components/ui'
+import { FEATURES } from '../../lib/features'
 
 interface Limit { module: string; plan_type: string; max_records: number | null; is_premium: boolean }
-const MODULES = ['expenses', 'debts', 'salary', 'categories']
+const MODULES = ['expenses', 'debts', 'salary', 'categories', 'income', 'payment_sources'].filter((m) => m !== 'salary' || FEATURES.salary)
+const LABELS: Record<string, string> = { payment_sources: 'Payment methods' }
 
 export default function PlanLimitsAdmin() {
   const { data, isLoading } = useApi<Limit[]>('/admin/plan-limits')
@@ -23,7 +25,7 @@ export default function PlanLimitsAdmin() {
         <div className="space-y-4">
           {MODULES.map((m) => (
             <div key={m} className="flex items-center justify-between gap-4">
-              <span className="font-medium capitalize">{m}</span>
+              <span className="font-medium capitalize">{LABELS[m] ?? m}</span>
               <Input type="number" min="0" className="w-32" placeholder="Unlimited" value={free[m] ?? ''} onChange={(e) => setFree({ ...free, [m]: e.target.value })} />
             </div>
           ))}

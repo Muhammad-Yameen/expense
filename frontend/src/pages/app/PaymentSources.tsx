@@ -3,6 +3,7 @@ import { CreditCard, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { api, fieldErrors } from '../../lib/api'
 import { money } from '../../lib/format'
 import { useApiMutation, usePaymentSources } from '../../lib/hooks'
+import { LimitBanner } from '../../components/finance'
 import { Badge, Button, EmptyState, Field, Input, Loading, Modal, PageHeader, Select } from '../../components/ui'
 import type { PaymentSource, PaymentType } from '../../types'
 
@@ -11,7 +12,7 @@ const TYPES: [PaymentType, string][] = [['cash', 'Cash'], ['debit_card', 'Debit 
 export default function PaymentSources() {
   const { data, isLoading } = usePaymentSources()
   const [editing, setEditing] = useState<PaymentSource | 'new' | null>(null)
-  const inv = ['/payment-sources', '/expenses', '/dashboard']
+  const inv = ['/payment-sources', '/expenses', '/dashboard', '/plan-limits']
   const del = useApiMutation((id: number) => api.delete(`/payment-sources/${id}`), { invalidate: inv, success: 'Payment method deleted' })
   const settle = useApiMutation((id: number) => api.post(`/payment-sources/${id}/settle`), { invalidate: inv, success: 'Card bill marked as paid' })
 
@@ -19,6 +20,7 @@ export default function PaymentSources() {
     <>
       <PageHeader title="Payment methods" subtitle="Cash, cards and accounts you pay with. Credit cards show what is still unpaid."
         action={<Button onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Add method</Button>} />
+      <LimitBanner module="payment_sources" label="payment methods" />
       {isLoading ? <Loading /> : !data?.length ? <EmptyState icon={<CreditCard className="h-10 w-10" />} title="No payment methods" /> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.map((s) => (
@@ -59,7 +61,7 @@ function SourceForm({ source, onClose }: { source: PaymentSource | null; onClose
   const [form, setForm] = useState({ name: source?.name ?? '', type: source?.type ?? 'debit_card', is_default: source?.is_default ?? false })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = useApiMutation((body: object) => (source ? api.patch(`/payment-sources/${source.id}`, body) : api.post('/payment-sources', body)),
-    { invalidate: ['/payment-sources'], success: 'Payment method saved', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })
+    { invalidate: ['/payment-sources', '/plan-limits'], success: 'Payment method saved', onSuccess: onClose, onError: (e) => { setErrors(fieldErrors(e)) } })
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(form) }
   return (
     <Modal open onClose={onClose} title={source ? 'Edit payment method' : 'Add payment method'}>
