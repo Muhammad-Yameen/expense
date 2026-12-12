@@ -39,6 +39,13 @@ class DashboardController extends Controller
                 'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
                     - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2),
             ])->values();
+        // Net worth: true financial position. Borrowing/lending alone nets to zero here (cash and the
+        // matching liability/asset cancel out); it only moves once the borrowed money is spent/earned.
+        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->unique()->sort()
+            ->map(fn ($currency) => [
+                'currency' => $currency,
+                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0), 2),
+            ])->values();
         $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $creditCard = $byCurrency($inRange($user->expenses())->where('credit_card_settled', false)
@@ -65,6 +72,7 @@ class DashboardController extends Controller
             'expenses_by_currency' => $expenses,
             'income_by_currency' => $income,
             'cash_in_hand_by_currency' => $cash,
+            'net_worth_by_currency' => $netWorth,
             'owed_to_me_by_currency' => $owed,
             'i_owe_by_currency' => $owe,
             'credit_card_outstanding_by_currency' => $creditCard,
