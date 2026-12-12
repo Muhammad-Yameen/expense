@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GoogleAuthSetting;
 use App\Models\User;
 use App\Services\DefaultUserData;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -70,6 +72,67 @@ class AuthController extends Controller
         return response()->json([
             'user' => $user,
             'token' => $user->createToken('web')->plainTextToken,
+        ]);
+    }
+
+    /**
+     * Sign in (or sign up) with a Google access token obtained on-device via
+     * expo-auth-session. We verify it by asking Google's own userinfo
+     * endpoint for the profile it belongs to — a 401 there means the token
+     * is invalid or expired, so there is nothing else to check locally.
+     */
+    public function googleLogin(Request $request)
+    {
+        $settings = GoogleAuthSetting::query()->first();
+        if (! $settings?->is_enabled) {
+            return response()->json(['message' => 'Google sign-in is not available right now.'], 403);
+        }
+
+        $data = $request->validate([
+            'access_token' => ['required', 'string'],
+        ]);
+
+        $response = Http::withToken($data['access_token'])->get('https://www.googleapis.com/oauth2/v3/userinfo');
+        if (! $response->successful()) {
+            throw ValidationException::withMessages(['access_token' => 'That Google sign-in could not be verified. Please try again.']);
+        }
+
+        $profile = $response->json();
+        $emailVerified = filter_var($profile['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if (empty($profile['sub']) || empty($profile['email']) || ! $emailVerified) {
+            throw ValidationException::withMessages(['access_token' => 'That Google account has no verified email.']);
+        }
+
+        $email = strtolower(trim($profile['email']));
+        $user = User::where('google_id', $profile['sub'])->first()
+            ?? User::where('email', $email)->first();
+
+        if ($user) {
+            $user->forceFill([
+                'google_id' => $profile['sub'],
+                'avatar_url' => $profile['picture'] ?? $user->avatar_url,
+            ])->save();
+        } else {
+            $user = DB::transaction(function () use ($profile, $email) {
+                $user = User::create([
+                    'name' => $profile['name'] ?? $email,
+                    'email' => $email,
+                    'password' => Str::random(40),
+                    'role' => User::ROLE_USER,
+                    'default_currency' => 'USD',
+                    'referral_code' => DefaultUserData::referralCode(),
+                    'google_id' => $profile['sub'],
+                    'avatar_url' => $profile['picture'] ?? null,
+                    'email_verified_at' => now(),
+                ]);
+                DefaultUserData::seed($user);
+                return $user;
+            });
+        }
+
+        return response()->json([
+            'user' => $user,
+            'token' => $user->createToken('mobile-google')->plainTextToken,
         ]);
     }
 

@@ -21,6 +21,7 @@ Route::get('/health', fn () => ['status' => 'ok']);
 
 // ── Public website ────────────────────────────────────────────────────────
 Route::prefix('public')->group(function () {
+    Route::get('/google-auth-config', [PublicController::class, 'googleAuthConfig']);
     Route::get('/pricing', [PublicController::class, 'pricing']);
     Route::get('/seo/{pageKey}', [PublicController::class, 'seo']);
     Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
@@ -31,6 +32,7 @@ Route::prefix('auth')->group(function () {
     Route::middleware('throttle:10,1')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/google', [AuthController::class, 'googleLogin']);
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     });
@@ -103,5 +105,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/ad-settings', 'updateAdSettings');
         Route::get('/ocr-settings', 'ocrSettings');
         Route::put('/ocr-settings', 'updateOcrSettings');
+        Route::get('/google-auth-settings', 'googleAuthSettings');
+        Route::put('/google-auth-settings', 'updateGoogleAuthSettings');
     });
 });

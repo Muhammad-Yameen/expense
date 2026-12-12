@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdSetting;
 use App\Models\ContactSubmission;
 use App\Models\Expense;
+use App\Models\GoogleAuthSetting;
 use App\Models\OcrSetting;
 use App\Models\PlanLimit;
 use App\Models\ReferralEarning;
@@ -253,6 +254,25 @@ class AdminController extends Controller
             'api_key' => ['nullable', 'string', 'max:255'],
         ]);
         $s = $this->ocrSettings();
+        $s->update($data);
+        return $s;
+    }
+
+    // ── Google login ──────────────────────────────────────────────────────
+    public function googleAuthSettings()
+    {
+        return GoogleAuthSetting::query()->firstOrCreate([], ['is_enabled' => false]);
+    }
+
+    public function updateGoogleAuthSettings(Request $request)
+    {
+        $data = $request->validate([
+            'is_enabled' => ['sometimes', 'boolean'],
+            'web_client_id' => ['nullable', 'string', 'max:255'],
+            'ios_client_id' => ['nullable', 'string', 'max:255'],
+            'android_client_id' => ['nullable', 'string', 'max:255'],
+        ]);
+        $s = $this->googleAuthSettings();
         $s->update($data);
         return $s;
     }

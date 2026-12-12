@@ -4,12 +4,25 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContactSubmission;
+use App\Models\GoogleAuthSetting;
 use App\Models\SeoSetting;
 use App\Models\SubscriptionPricing;
 use Illuminate\Http\Request;
 
 class PublicController extends Controller
 {
+    /** Whether to show "Continue with Google" on the mobile app's login screen, and which client IDs to use. */
+    public function googleAuthConfig()
+    {
+        $s = GoogleAuthSetting::query()->first();
+        return [
+            'enabled' => (bool) $s?->is_enabled,
+            'web_client_id' => $s?->web_client_id,
+            'ios_client_id' => $s?->ios_client_id,
+            'android_client_id' => $s?->android_client_id,
+        ];
+    }
+
     public function pricing()
     {
         return SubscriptionPricing::where('is_active', true)->orderBy('country_name')
