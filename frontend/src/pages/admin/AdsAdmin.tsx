@@ -3,7 +3,14 @@ import { api } from '../../lib/api'
 import { useApi, useApiMutation } from '../../lib/hooks'
 import { Alert, Button, Card, Field, Input, Loading, PageHeader } from '../../components/ui'
 
-interface Ads { is_enabled: boolean; google_ads_client_id: string | null; google_ads_slot_id: string | null; ad_unlock_amount: number }
+interface Ads {
+  is_enabled: boolean
+  google_ads_client_id: string | null
+  google_ads_slot_id: string | null
+  ad_unlock_amount: number
+  admob_rewarded_ad_unit_id_ios: string | null
+  admob_rewarded_ad_unit_id_android: string | null
+}
 
 export default function AdsAdmin() {
   const { data, isLoading } = useApi<Ads>('/admin/ad-settings')
@@ -21,9 +28,23 @@ export default function AdsAdmin() {
             <input type="checkbox" className="h-5 w-5" checked={f.is_enabled} onChange={(e) => setF({ ...f, is_enabled: e.target.checked })} />
           </label>
           <Field label="Records unlocked per ad"><Input type="number" min="1" value={f.ad_unlock_amount} onChange={(e) => setF({ ...f, ad_unlock_amount: Number(e.target.value) })} /></Field>
-          <Field label="Google AdSense client ID" hint="ca-pub-..."><Input value={f.google_ads_client_id ?? ''} onChange={(e) => setF({ ...f, google_ads_client_id: e.target.value || null })} /></Field>
+
+          <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+            <p className="font-medium">Mobile app — rewarded video (AdMob)</p>
+            <Field label="Rewarded ad unit ID — iOS" hint="From your AdMob dashboard. Leave blank to use Google's test ad unit (shows a real test video, grants no real revenue).">
+              <Input value={f.admob_rewarded_ad_unit_id_ios ?? ''} onChange={(e) => setF({ ...f, admob_rewarded_ad_unit_id_ios: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
+            <Field label="Rewarded ad unit ID — Android" hint="From your AdMob dashboard. Leave blank to use Google's test ad unit.">
+              <Input value={f.admob_rewarded_ad_unit_id_android ?? ''} onChange={(e) => setF({ ...f, admob_rewarded_ad_unit_id_android: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
+            <Alert tone="amber">
+              The AdMob <strong>App ID</strong> (one per platform, different from the ad unit ID above) is baked into the app at build time — it lives in the mobile repo's app.json, not here. Changing it needs a new app build; these ad unit IDs take effect immediately.
+            </Alert>
+          </div>
+
+          <Field label="Google AdSense client ID" hint="ca-pub-... — for a web display ad, not used by the mobile app."><Input value={f.google_ads_client_id ?? ''} onChange={(e) => setF({ ...f, google_ads_client_id: e.target.value || null })} /></Field>
           <Field label="Ad slot ID"><Input value={f.google_ads_slot_id ?? ''} onChange={(e) => setF({ ...f, google_ads_slot_id: e.target.value || null })} /></Field>
-          <Alert tone="blue">Like the old app, the unlock is granted when the user clicks the button. Showing a real rewarded ad needs an ad network that supports rewarded ads on the web.</Alert>
+          <Alert tone="blue">Like the old app, the web unlock is granted when the user clicks the button — showing a real rewarded ad there needs an ad network that supports rewarded ads on the web. The mobile app above now shows a real AdMob rewarded video instead.</Alert>
           <Button type="submit" loading={save.isPending}>Save</Button>
         </form>
       </Card>

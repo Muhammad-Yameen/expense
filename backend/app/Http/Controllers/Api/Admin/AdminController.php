@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdSetting;
+use App\Models\AppLinkSetting;
 use App\Models\ContactSubmission;
 use App\Models\Expense;
 use App\Models\GoogleAuthSetting;
@@ -236,6 +237,8 @@ class AdminController extends Controller
             'google_ads_client_id' => ['nullable', 'string', 'max:255'],
             'google_ads_slot_id' => ['nullable', 'string', 'max:255'],
             'ad_unlock_amount' => ['sometimes', 'integer', 'between:1,1000'],
+            'admob_rewarded_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],
+            'admob_rewarded_ad_unit_id_android' => ['nullable', 'string', 'max:255'],
         ]);
         $s = $this->adSettings();
         $s->update($data);
@@ -273,6 +276,23 @@ class AdminController extends Controller
             'android_client_id' => ['nullable', 'string', 'max:255'],
         ]);
         $s = $this->googleAuthSettings();
+        $s->update($data);
+        return $s;
+    }
+
+    // ── App store / play store links ───────────────────────────────────
+    public function appLinkSettings()
+    {
+        return AppLinkSetting::query()->firstOrCreate([], ['ios_link' => null, 'android_link' => null]);
+    }
+
+    public function updateAppLinkSettings(Request $request)
+    {
+        $data = $request->validate([
+            'ios_link' => ['nullable', 'url', 'max:500'],
+            'android_link' => ['nullable', 'url', 'max:500'],
+        ]);
+        $s = $this->appLinkSettings();
         $s->update($data);
         return $s;
     }

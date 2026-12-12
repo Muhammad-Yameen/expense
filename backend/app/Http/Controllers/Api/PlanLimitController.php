@@ -23,6 +23,8 @@ class PlanLimitController extends Controller
             'google_ads_client_id' => $s?->google_ads_client_id,
             'google_ads_slot_id' => $s?->google_ads_slot_id,
             'ad_unlock_amount' => $s?->ad_unlock_amount ?? 5,
+            'admob_rewarded_ad_unit_id_ios' => $s?->admob_rewarded_ad_unit_id_ios,
+            'admob_rewarded_ad_unit_id_android' => $s?->admob_rewarded_ad_unit_id_android,
         ];
     }
 

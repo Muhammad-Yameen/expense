@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
-  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Megaphone, Receipt, ScanLine, Search, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
+  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Megaphone, Receipt, ScanLine, Search, Share2, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
 } from 'lucide-react'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import DashboardLayout, { type NavItem } from './layouts/DashboardLayout'
@@ -41,6 +41,7 @@ const PlanLimitsAdmin = lazy(() => import('./pages/admin/PlanLimitsAdmin'))
 const AdsAdmin = lazy(() => import('./pages/admin/AdsAdmin'))
 const ScanAdmin = lazy(() => import('./pages/admin/ScanAdmin'))
 const GoogleAuthAdmin = lazy(() => import('./pages/admin/GoogleAuthAdmin'))
+const AppLinksAdmin = lazy(() => import('./pages/admin/AppLinksAdmin'))
 
 const userNav: NavItem[] = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -73,6 +74,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/ads', label: 'Ads', icon: Megaphone },
   { to: '/admin/scan', label: 'Receipt scan', icon: ScanLine },
   { to: '/admin/google-auth', label: 'Google login', icon: KeyRound },
+  { to: '/admin/app-links', label: 'App links', icon: Share2 },
 ]
 
 const adminBottomNav: NavItem[] = [
@@ -128,6 +130,7 @@ export default function App() {
               <Route path="ads" element={<AdsAdmin />} />
               <Route path="scan" element={<ScanAdmin />} />
               <Route path="google-auth" element={<GoogleAuthAdmin />} />
+              <Route path="app-links" element={<AppLinksAdmin />} />
             </Route>
           </Route>
 

@@ -42,6 +42,19 @@ class ProfileController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Self-service account deletion: soft-deletes the user and revokes every token. */
+    public function destroy(Request $request)
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        $user = $request->user();
+        $user->forceFill(['deletion_reason' => $data['reason']])->save();
+        $user->tokens()->delete();
+        $user->delete();
+        return response()->json(['ok' => true]);
+    }
+
     public function referrals(Request $request)
     {
         $earnings = ReferralEarning::with('referredUser:id,name')
