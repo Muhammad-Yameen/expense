@@ -9,10 +9,13 @@ use App\Models\ContactSubmission;
 use App\Models\Expense;
 use App\Models\GoogleAuthSetting;
 use App\Models\OcrSetting;
+use App\Models\PaymentContactSetting;
 use App\Models\PlanLimit;
 use App\Models\ReferralEarning;
 use App\Models\SeoSetting;
+use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPricing;
+use App\Models\SubscriptionRequest;
 use App\Models\User;
 use App\Models\UserSubscription;
 use App\Services\PlanLimitService;
@@ -97,6 +100,9 @@ class AdminController extends Controller
         if ($s = $request->input('status')) {
             $q->where('status', $s);
         }
+        if ($u = $request->input('user_id')) {
+            $q->where('user_id', $u);
+        }
         return $q->paginate(20);
     }
 
@@ -106,6 +112,13 @@ class AdminController extends Controller
             return response()->json(['message' => 'Only active subscriptions can be cancelled.'], 400);
         }
         $subscription->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+        return $subscription;
+    }
+
+    public function extendSubscription(Request $request, UserSubscription $subscription)
+    {
+        $data = $request->validate(['expires_at' => ['required', 'date']]);
+        $subscription->update(['expires_at' => $data['expires_at'], 'status' => 'active']);
         return $subscription;
     }
 
@@ -297,6 +310,138 @@ class AdminController extends Controller
             'android_link' => ['nullable', 'url', 'max:500'],
         ]);
         $s = $this->appLinkSettings();
+        $s->update($data);
+        return $s;
+    }
+
+    // ── Subscription plans ────────────────────────────────────────────────
+    public function subscriptionPlans()
+    {
+        SubscriptionPlan::ensureDefaults();
+        return SubscriptionPlan::orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    public function storeSubscriptionPlan(Request $request)
+    {
+        return response()->json(SubscriptionPlan::create($request->validate($this->subscriptionPlanRules())), 201);
+    }
+
+    public function updateSubscriptionPlan(Request $request, SubscriptionPlan $subscriptionPlan)
+    {
+        $subscriptionPlan->update($request->validate($this->subscriptionPlanRules(true, $subscriptionPlan->id)));
+        return $subscriptionPlan;
+    }
+
+    public function deleteSubscriptionPlan(SubscriptionPlan $subscriptionPlan)
+    {
+        $subscriptionPlan->delete();
+        return response()->noContent();
+    }
+
+    private function subscriptionPlanRules(bool $partial = false, ?int $ignoreId = null): array
+    {
+        $req = $partial ? 'sometimes' : 'required';
+        $keyUnique = Rule::unique('subscription_plans', 'key');
+        if ($ignoreId) {
+            $keyUnique = $keyUnique->ignore($ignoreId);
+        }
+        return [
+            'key' => [$req, Rule::in(['monthly', 'yearly', 'lifetime']), $keyUnique],
+            'name' => [$req, 'string', 'max:255'],
+            'price' => [$req, 'numeric', 'min:0'],
+            'currency' => [$req, 'string', 'max:10'],
+            'duration_days' => ['nullable', 'integer', 'min:1'],
+            'is_active' => ['sometimes', 'boolean'],
+            'features' => ['nullable', 'array'],
+            'features.*' => ['string', 'max:255'],
+            'sort_order' => ['sometimes', 'integer', 'min:0'],
+        ];
+    }
+
+    // ── Subscription requests ───────────────────────────────────────────────
+    public function subscriptionRequests(Request $request)
+    {
+        $q = SubscriptionRequest::with(['user:id,name,email,mobile_number', 'userSubscription'])->latest('id');
+        if ($s = $request->input('status')) {
+            $q->where('status', $s);
+        }
+        return $q->paginate(20);
+    }
+
+    public function updateSubscriptionRequest(Request $request, SubscriptionRequest $subscriptionRequest)
+    {
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::in(['pending', 'approved', 'rejected'])],
+            'admin_notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'payment_method' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'payment_reference' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+        $subscriptionRequest->update($data);
+        return $subscriptionRequest;
+    }
+
+    /** Creates the real subscription and marks the request as activated. The one place that happens. */
+    public function activateSubscriptionRequest(Request $request, SubscriptionRequest $subscriptionRequest)
+    {
+        if ($subscriptionRequest->status === 'activated') {
+            return response()->json(['message' => 'This request has already been activated.'], 409);
+        }
+        $data = $request->validate([
+            'started_at' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'date'],
+            'payment_method' => ['nullable', 'string', 'max:255'],
+            'payment_reference' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $started = $data['started_at'] ?? now();
+        if (! empty($data['expires_at'])) {
+            $expires = $data['expires_at'];
+        } elseif ($subscriptionRequest->plan_key === 'lifetime') {
+            $expires = UserSubscription::lifetimeExpiry();
+        } else {
+            $days = $subscriptionRequest->plan?->duration_days ?? ($subscriptionRequest->plan_key === 'yearly' ? 365 : 30);
+            $expires = \Illuminate\Support\Carbon::parse($started)->addDays($days);
+        }
+
+        $sub = $subscriptionRequest->user->subscriptions()->create([
+            'billing_cycle' => $subscriptionRequest->plan_key,
+            'country_code' => 'DEFAULT',
+            'currency' => $subscriptionRequest->currency,
+            'price' => $subscriptionRequest->price,
+            'status' => 'active',
+            'started_at' => $started,
+            'expires_at' => $expires,
+        ]);
+
+        $subscriptionRequest->update([
+            'status' => 'activated',
+            'activated_at' => now(),
+            'user_subscription_id' => $sub->id,
+            'payment_method' => $data['payment_method'] ?? $subscriptionRequest->payment_method,
+            'payment_reference' => $data['payment_reference'] ?? $subscriptionRequest->payment_reference,
+        ]);
+
+        return $subscriptionRequest->fresh(['userSubscription']);
+    }
+
+    // ── Payment contact settings ────────────────────────────────────────────
+    public function paymentContactSettings()
+    {
+        return PaymentContactSetting::query()->firstOrCreate([], []);
+    }
+
+    public function updatePaymentContactSettings(Request $request)
+    {
+        $data = $request->validate([
+            'phone' => ['nullable', 'string', 'max:50'],
+            'whatsapp' => ['nullable', 'string', 'max:50'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'payment_instructions' => ['nullable', 'string', 'max:5000'],
+            'bank_details' => ['nullable', 'string', 'max:5000'],
+            'payment_link' => ['nullable', 'url', 'max:500'],
+            'request_message' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $s = $this->paymentContactSettings();
         $s->update($data);
         return $s;
     }

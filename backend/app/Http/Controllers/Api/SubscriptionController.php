@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ReferralEarning;
+use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPricing;
-use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class SubscriptionController extends Controller
 {
@@ -31,58 +29,70 @@ class SubscriptionController extends Controller
 
     public function current(Request $request)
     {
-        $sub = $request->user()->activeSubscription();
-        return ['plan' => $sub?->billing_cycle ?? 'free', 'subscription' => $sub];
+        $user = $request->user();
+        $sub = $user->activeSubscription();
+        return [
+            'plan' => $user->planType(),
+            'subscription' => $sub,
+            // Only set when there's no real paid subscription — temporary access earned by watching ads.
+            'ad_free_access_until' => ! $sub && $user->hasAdFreeAccess() ? $user->ad_free_access_until : null,
+        ];
     }
 
     /**
-     * Starts a plan. There is no payment gateway yet, so this activates the plan
-     * directly. Connect a gateway (Stripe, PayPro, JazzCash...) here before launch.
+     * Direct purchase is disabled until a payment gateway is integrated (Stripe, PayPro,
+     * JazzCash...). Users request a plan instead — see requestPlan() — and an admin
+     * activates it manually from the subscription requests queue.
      */
     public function subscribe(Request $request)
     {
-        $data = $request->validate(['billing_cycle' => ['required', 'in:monthly,yearly']]);
+        return response()->json(['message' => 'Direct purchase is not available yet. Please request a plan instead.'], 403);
+    }
+
+    /** Active, admin-configured plans a user can request (monthly/yearly/lifetime). */
+    public function plans()
+    {
+        return SubscriptionPlan::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    /** Submits a request for a plan; an admin reviews it and activates it manually after payment. */
+    public function requestPlan(Request $request)
+    {
+        $data = $request->validate([
+            'subscription_plan_id' => ['required', 'exists:subscription_plans,id'],
+            'phone' => ['required', 'string', 'max:30'],
+            'whatsapp' => ['required', 'string', 'max:30'],
+            'message' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $plan = SubscriptionPlan::where('is_active', true)->findOrFail($data['subscription_plan_id']);
         $user = $request->user();
+
         if ($user->activeSubscription()) {
             return response()->json(['message' => 'You already have an active subscription.'], 409);
         }
-        $p = self::pricingFor($user->country);
-        if (! $p) {
-            return response()->json(['message' => 'No pricing is set up for your country.'], 404);
+        if ($user->subscriptionRequests()->where('status', 'pending')->exists()) {
+            return response()->json(['message' => 'You already have a pending request. We will contact you about it.'], 409);
         }
-        $monthly = $data['billing_cycle'] === 'monthly';
-        $price = $monthly ? $p->monthly_price : $p->yearly_price;
 
-        $sub = DB::transaction(function () use ($user, $data, $p, $price, $monthly) {
-            $sub = $user->subscriptions()->create([
-                'billing_cycle' => $data['billing_cycle'],
-                'country_code' => $p->country_code,
-                'currency' => $p->currency,
-                'price' => $price,
-                'status' => 'active',
-                'started_at' => now(),
-                'expires_at' => $monthly ? now()->addMonth() : now()->addYear(),
-            ]);
+        $req = $user->subscriptionRequests()->create([
+            'subscription_plan_id' => $plan->id,
+            'plan_key' => $plan->key,
+            'plan_name' => $plan->name,
+            'price' => $plan->price,
+            'currency' => $plan->currency,
+            'phone' => $data['phone'],
+            'whatsapp' => $data['whatsapp'],
+            'message' => $data['message'] ?? null,
+            'status' => 'pending',
+        ]);
 
-            if ($user->used_referral_code) {
-                $referrer = User::where('referral_code', $user->used_referral_code)->first();
-                if ($referrer && $referrer->id !== $user->id) {
-                    ReferralEarning::create([
-                        'referrer_id' => $referrer->id,
-                        'referred_user_id' => $user->id,
-                        'subscription_id' => $sub->id,
-                        'bonus_percent' => $p->referral_bonus_percent,
-                        'subscription_price' => $price,
-                        'bonus_amount' => round($price * $p->referral_bonus_percent / 100, 2),
-                        'currency' => $p->currency,
-                        'status' => 'pending',
-                    ]);
-                }
-            }
-            return $sub;
-        });
+        return response()->json($req, 201);
+    }
 
-        return response()->json($sub, 201);
+    /** The current user's own request history, most recent first. */
+    public function myRequests(Request $request)
+    {
+        return $request->user()->subscriptionRequests()->latest('id')->get();
     }
 
     public function cancel(Request $request)

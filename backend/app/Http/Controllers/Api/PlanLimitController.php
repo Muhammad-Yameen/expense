@@ -7,6 +7,7 @@ use App\Models\AdSetting;
 use App\Models\AdUnlock;
 use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PlanLimitController extends Controller
 {
@@ -50,5 +51,61 @@ class PlanLimitController extends Controller
         $unlock->increment('total_earned', $amount);
 
         return ['ok' => true, 'credits_granted' => $amount];
+    }
+
+    /** Starts one of the 2 ad slots needed for 24h free access; returns a one-time token for freeAccessComplete(). */
+    public function freeAccessStart(Request $request)
+    {
+        $data = $request->validate(['slot' => ['required', 'integer', 'in:1,2']]);
+        if (! AdSetting::query()->first()?->is_enabled) {
+            return response()->json(['message' => 'Ads are turned off.'], 403);
+        }
+        $claim = $request->user()->adFreeAccessClaims()->create([
+            'token' => (string) Str::uuid(),
+            'slot' => $data['slot'],
+        ]);
+        return ['token' => $claim->token];
+    }
+
+    /**
+     * Marks a slot's ad as watched. Replaying the same token is a no-op, so a captured
+     * claim call can't be resent to count twice. Once both slots are complete within the
+     * same short window, grants 24h free access and marks both claims redeemed so they
+     * can't be reused to grant it again.
+     *
+     * NOTE: this only proves the client called this endpoint, not that the ad actually
+     * played to completion. Real hardening needs AdMob Server-Side Verification (SSV),
+     * configured in the AdMob console with a shared verifier key — that needs the project
+     * owner's AdMob dashboard access to set up, so it's a follow-up. This is the
+     * anti-replay guard for now.
+     */
+    public function freeAccessComplete(Request $request)
+    {
+        $data = $request->validate(['token' => ['required', 'uuid']]);
+        $user = $request->user();
+        $claim = $user->adFreeAccessClaims()->where('token', $data['token'])->first();
+        abort_if(! $claim, 404, 'Unknown claim.');
+
+        if (! $claim->completed_at) {
+            $claim->update(['completed_at' => now()]);
+        }
+
+        $completed = $user->adFreeAccessClaims()
+            ->whereNotNull('completed_at')
+            ->where('completed_at', '>=', now()->subMinutes(30))
+            ->where('redeemed', false)
+            ->orderByDesc('completed_at')
+            ->get()
+            ->unique('slot');
+
+        if ($completed->count() < 2) {
+            return ['granted' => false, 'slots_completed' => $completed->count()];
+        }
+
+        $user->adFreeAccessClaims()->whereIn('id', $completed->pluck('id'))->update(['redeemed' => true]);
+        $base = $user->ad_free_access_until?->isFuture() ? $user->ad_free_access_until : now();
+        $user->update(['ad_free_access_until' => $base->copy()->addHours(24)]);
+
+        return ['granted' => true, 'ad_free_access_until' => $user->ad_free_access_until];
     }
 }

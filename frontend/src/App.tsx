@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
-  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Megaphone, Receipt, ScanLine, Search, Share2, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
+  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Layers, Megaphone, Phone, Receipt, ScanLine, Search, Share2, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
 } from 'lucide-react'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import DashboardLayout, { type NavItem } from './layouts/DashboardLayout'
@@ -42,6 +42,9 @@ const AdsAdmin = lazy(() => import('./pages/admin/AdsAdmin'))
 const ScanAdmin = lazy(() => import('./pages/admin/ScanAdmin'))
 const GoogleAuthAdmin = lazy(() => import('./pages/admin/GoogleAuthAdmin'))
 const AppLinksAdmin = lazy(() => import('./pages/admin/AppLinksAdmin'))
+const SubscriptionPlansAdmin = lazy(() => import('./pages/admin/SubscriptionPlansAdmin'))
+const SubscriptionRequestsAdmin = lazy(() => import('./pages/admin/SubscriptionRequestsAdmin'))
+const PaymentContactAdmin = lazy(() => import('./pages/admin/PaymentContactAdmin'))
 
 const userNav: NavItem[] = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -66,6 +69,9 @@ const adminNav: NavItem[] = [
   { to: '/admin', label: 'Overview', icon: BarChart3, end: true },
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/subscriptions', label: 'Subscriptions', icon: Crown },
+  { to: '/admin/subscription-plans', label: 'Subscription plans', icon: Layers },
+  { to: '/admin/subscription-requests', label: 'Subscription requests', icon: Inbox },
+  { to: '/admin/payment-contact', label: 'Payment contact', icon: Phone },
   { to: '/admin/pricing', label: 'Pricing', icon: Wallet },
   { to: '/admin/referrals', label: 'Referrals', icon: Gift },
   { to: '/admin/contacts', label: 'Messages', icon: Inbox },
@@ -122,6 +128,9 @@ export default function App() {
               <Route index element={<Overview />} />
               <Route path="users" element={<UsersAdmin />} />
               <Route path="subscriptions" element={<SubscriptionsAdmin />} />
+              <Route path="subscription-plans" element={<SubscriptionPlansAdmin />} />
+              <Route path="subscription-requests" element={<SubscriptionRequestsAdmin />} />
+              <Route path="payment-contact" element={<PaymentContactAdmin />} />
               <Route path="pricing" element={<PricingAdmin />} />
               <Route path="referrals" element={<ReferralsAdmin />} />
               <Route path="contacts" element={<ContactsAdmin />} />

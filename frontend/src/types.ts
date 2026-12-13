@@ -46,9 +46,31 @@ export interface Pricing {
 }
 
 export interface Subscription {
-  id: number; user_id: number; billing_cycle: 'monthly' | 'yearly'; country_code: string; currency: string; price: number
+  id: number; user_id: number; billing_cycle: 'monthly' | 'yearly' | 'lifetime'; country_code: string; currency: string; price: number
   status: 'active' | 'cancelled' | 'expired'; started_at: string; expires_at: string; cancelled_at: string | null
   user?: { id: number; name: string; email: string }
+}
+
+export interface SubscriptionPlan {
+  id: number; key: 'monthly' | 'yearly' | 'lifetime'; name: string; price: number; currency: string
+  duration_days: number | null; is_active: boolean; features: string[] | null; sort_order: number
+}
+
+export interface SubscriptionRequest {
+  id: number; user_id: number; subscription_plan_id: number | null
+  plan_key: string; plan_name: string; price: number; currency: string
+  phone: string; whatsapp: string; message: string | null
+  status: 'pending' | 'approved' | 'rejected' | 'activated'
+  admin_notes: string | null; payment_method: string | null; payment_reference: string | null
+  user_subscription_id: number | null; activated_at: string | null; created_at: string
+  user?: { id: number; name: string; email: string; mobile_number: string | null }
+  user_subscription?: Subscription | null
+}
+
+export interface PaymentContactSettings {
+  phone: string | null; whatsapp: string | null; email: string | null
+  payment_instructions: string | null; bank_details: string | null
+  payment_link: string | null; request_message: string | null
 }
 
 export interface ModuleLimit { planType: string; limit: number | null; current: number; adCreditsRemaining: number; canWatchAd: boolean }

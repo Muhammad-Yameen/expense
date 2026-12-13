@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppLinkSetting;
 use App\Models\ContactSubmission;
 use App\Models\GoogleAuthSetting;
+use App\Models\PaymentContactSetting;
 use App\Models\SeoSetting;
 use App\Models\SubscriptionPricing;
 use Illuminate\Http\Request;
@@ -38,6 +39,21 @@ class PublicController extends Controller
     {
         return SubscriptionPricing::where('is_active', true)->orderBy('country_name')
             ->get(['id', 'country_code', 'country_name', 'currency', 'monthly_price', 'yearly_price', 'referral_bonus_percent']);
+    }
+
+    /** How the mobile app's "request a plan" screen tells the user to reach us / pay. */
+    public function paymentContactSettings()
+    {
+        $s = PaymentContactSetting::query()->first();
+        return [
+            'phone' => $s?->phone,
+            'whatsapp' => $s?->whatsapp,
+            'email' => $s?->email,
+            'payment_instructions' => $s?->payment_instructions,
+            'bank_details' => $s?->bank_details,
+            'payment_link' => $s?->payment_link,
+            'request_message' => $s?->request_message,
+        ];
     }
 
     public function seo(string $pageKey)

@@ -23,6 +23,7 @@ Route::get('/health', fn () => ['status' => 'ok']);
 Route::prefix('public')->group(function () {
     Route::get('/google-auth-config', [PublicController::class, 'googleAuthConfig']);
     Route::get('/app-links', [PublicController::class, 'appLinks']);
+    Route::get('/payment-contact', [PublicController::class, 'paymentContactSettings']);
     Route::get('/pricing', [PublicController::class, 'pricing']);
     Route::get('/seo/{pageKey}', [PublicController::class, 'seo']);
     Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
@@ -77,10 +78,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/subscriptions/current', [SubscriptionController::class, 'current']);
     Route::post('/subscriptions/subscribe', [SubscriptionController::class, 'subscribe']);
     Route::post('/subscriptions/cancel', [SubscriptionController::class, 'cancel']);
+    Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
+    Route::post('/subscription-requests', [SubscriptionController::class, 'requestPlan']);
+    Route::get('/subscription-requests', [SubscriptionController::class, 'myRequests']);
 
     Route::get('/plan-limits', [PlanLimitController::class, 'index']);
     Route::get('/ads/config', [PlanLimitController::class, 'config']);
     Route::post('/ads/unlock/{module}', [PlanLimitController::class, 'adUnlock']);
+    Route::post('/ads/free-access/start', [PlanLimitController::class, 'freeAccessStart']);
+    Route::post('/ads/free-access/complete', [PlanLimitController::class, 'freeAccessComplete']);
 
     // ── Admin only ────────────────────────────────────────────────────────
     Route::middleware('admin')->prefix('admin')->controller(AdminController::class)->group(function () {
@@ -90,6 +96,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/users/{user}', 'deleteUser');
         Route::get('/subscriptions', 'subscriptions');
         Route::post('/subscriptions/{subscription}/cancel', 'cancelSubscription');
+        Route::put('/subscriptions/{subscription}/extend', 'extendSubscription');
+        Route::get('/subscription-plans', 'subscriptionPlans');
+        Route::post('/subscription-plans', 'storeSubscriptionPlan');
+        Route::put('/subscription-plans/{subscriptionPlan}', 'updateSubscriptionPlan');
+        Route::delete('/subscription-plans/{subscriptionPlan}', 'deleteSubscriptionPlan');
+        Route::get('/subscription-requests', 'subscriptionRequests');
+        Route::patch('/subscription-requests/{subscriptionRequest}', 'updateSubscriptionRequest');
+        Route::post('/subscription-requests/{subscriptionRequest}/activate', 'activateSubscriptionRequest');
+        Route::get('/payment-contact-settings', 'paymentContactSettings');
+        Route::put('/payment-contact-settings', 'updatePaymentContactSettings');
         Route::get('/pricing', 'pricing');
         Route::post('/pricing', 'storePricing');
         Route::put('/pricing/{pricing}', 'updatePricing');

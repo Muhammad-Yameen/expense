@@ -17,4 +17,15 @@ class UserSubscription extends Model
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
+
+    public function isLifetime(): bool
+    {
+        return $this->billing_cycle === 'lifetime';
+    }
+
+    /** No real "never expires" column; a far-future date reads the same everywhere expires_at is already used. */
+    public static function lifetimeExpiry(): \Illuminate\Support\Carbon
+    {
+        return now()->addYears(100);
+    }
 }

@@ -19,7 +19,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'email', 'password', 'role', 'country', 'mobile_number',
         'default_currency', 'referral_code', 'used_referral_code', 'expo_push_token',
-        'google_id', 'avatar_url', 'deletion_reason',
+        'google_id', 'avatar_url', 'deletion_reason', 'ad_free_access_until',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -29,6 +29,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'ad_free_access_until' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -45,6 +46,8 @@ class User extends Authenticatable
     public function categories(): HasMany { return $this->hasMany(Category::class); }
     public function paymentSources(): HasMany { return $this->hasMany(PaymentSource::class); }
     public function subscriptions(): HasMany { return $this->hasMany(UserSubscription::class); }
+    public function subscriptionRequests(): HasMany { return $this->hasMany(SubscriptionRequest::class); }
+    public function adFreeAccessClaims(): HasMany { return $this->hasMany(AdFreeAccessClaim::class); }
 
     /** The subscription that is active right now, if any. Expired ones are marked as such. */
     public function activeSubscription(): ?UserSubscription
@@ -57,8 +60,19 @@ class User extends Authenticatable
         return $sub;
     }
 
+    /** Temporary premium earned by watching 2 rewarded ads; see AdsController::completeFreeAccess(). */
+    public function hasAdFreeAccess(): bool
+    {
+        return $this->ad_free_access_until !== null && $this->ad_free_access_until->isFuture();
+    }
+
     public function planType(): string
     {
-        return $this->activeSubscription()?->billing_cycle ?? 'free';
+        if ($sub = $this->activeSubscription()) {
+            return $sub->billing_cycle;
+        }
+        // Ad-earned access reuses the monthly plan's configured limits — it isn't a real
+        // plan of its own, just a temporary unlock, so no separate PlanLimit rows for it.
+        return $this->hasAdFreeAccess() ? 'monthly' : 'free';
     }
 }

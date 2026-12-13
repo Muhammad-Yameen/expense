@@ -13,7 +13,7 @@ use App\Models\User;
 class PlanLimitService
 {
     public const MODULES = ['expenses', 'debts', 'salary', 'categories', 'income', 'payment_sources'];
-    public const PLAN_TYPES = ['free', 'monthly', 'yearly'];
+    public const PLAN_TYPES = ['free', 'monthly', 'yearly', 'lifetime'];
 
     public const DEFAULT_FREE_LIMITS = ['expenses' => 10, 'debts' => 5, 'salary' => 3, 'categories' => 10, 'income' => 10, 'payment_sources' => 10];
 
