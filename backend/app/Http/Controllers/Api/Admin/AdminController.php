@@ -239,6 +239,10 @@ class AdminController extends Controller
             'ad_unlock_amount' => ['sometimes', 'integer', 'between:1,1000'],
             'admob_rewarded_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],
             'admob_rewarded_ad_unit_id_android' => ['nullable', 'string', 'max:255'],
+            'admob_banner_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],
+            'admob_banner_ad_unit_id_android' => ['nullable', 'string', 'max:255'],
+            'admob_native_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],
+            'admob_native_ad_unit_id_android' => ['nullable', 'string', 'max:255'],
         ]);
         $s = $this->adSettings();
         $s->update($data);

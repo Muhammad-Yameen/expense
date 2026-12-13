@@ -10,6 +10,10 @@ interface Ads {
   ad_unlock_amount: number
   admob_rewarded_ad_unit_id_ios: string | null
   admob_rewarded_ad_unit_id_android: string | null
+  admob_banner_ad_unit_id_ios: string | null
+  admob_banner_ad_unit_id_android: string | null
+  admob_native_ad_unit_id_ios: string | null
+  admob_native_ad_unit_id_android: string | null
 }
 
 export default function AdsAdmin() {
@@ -40,6 +44,26 @@ export default function AdsAdmin() {
             <Alert tone="amber">
               The AdMob <strong>App ID</strong> (one per platform, different from the ad unit ID above) is baked into the app at build time — it lives in the mobile repo's app.json, not here. Changing it needs a new app build; these ad unit IDs take effect immediately.
             </Alert>
+          </div>
+
+          <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+            <p className="font-medium">Mobile app — banner ad (AdMob)</p>
+            <Field label="Banner ad unit ID — iOS" hint="Shown on the free plan's Profile screen. Leave blank to use Google's test ad unit.">
+              <Input value={f.admob_banner_ad_unit_id_ios ?? ''} onChange={(e) => setF({ ...f, admob_banner_ad_unit_id_ios: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
+            <Field label="Banner ad unit ID — Android" hint="Leave blank to use Google's test ad unit.">
+              <Input value={f.admob_banner_ad_unit_id_android ?? ''} onChange={(e) => setF({ ...f, admob_banner_ad_unit_id_android: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
+          </div>
+
+          <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+            <p className="font-medium">Mobile app — native advanced ad (AdMob)</p>
+            <Field label="Native ad unit ID — iOS" hint="Shown on the dashboard, styled to match the app. Leave blank to use Google's test ad unit.">
+              <Input value={f.admob_native_ad_unit_id_ios ?? ''} onChange={(e) => setF({ ...f, admob_native_ad_unit_id_ios: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
+            <Field label="Native ad unit ID — Android" hint="Leave blank to use Google's test ad unit.">
+              <Input value={f.admob_native_ad_unit_id_android ?? ''} onChange={(e) => setF({ ...f, admob_native_ad_unit_id_android: e.target.value || null })} placeholder="ca-app-pub-xxxxxxxxxxxxxxxx/xxxxxxxxxx" />
+            </Field>
           </div>
 
           <Field label="Google AdSense client ID" hint="ca-pub-... — for a web display ad, not used by the mobile app."><Input value={f.google_ads_client_id ?? ''} onChange={(e) => setF({ ...f, google_ads_client_id: e.target.value || null })} /></Field>

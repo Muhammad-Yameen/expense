@@ -25,6 +25,10 @@ class PlanLimitController extends Controller
             'ad_unlock_amount' => $s?->ad_unlock_amount ?? 5,
             'admob_rewarded_ad_unit_id_ios' => $s?->admob_rewarded_ad_unit_id_ios,
             'admob_rewarded_ad_unit_id_android' => $s?->admob_rewarded_ad_unit_id_android,
+            'admob_banner_ad_unit_id_ios' => $s?->admob_banner_ad_unit_id_ios,
+            'admob_banner_ad_unit_id_android' => $s?->admob_banner_ad_unit_id_android,
+            'admob_native_ad_unit_id_ios' => $s?->admob_native_ad_unit_id_ios,
+            'admob_native_ad_unit_id_android' => $s?->admob_native_ad_unit_id_android,
         ];
     }
 
