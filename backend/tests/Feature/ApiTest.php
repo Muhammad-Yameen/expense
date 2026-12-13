@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdSetting;
+use App\Models\PaymentSource;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPricing;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Services\DefaultUserData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
@@ -300,6 +302,38 @@ class ApiTest extends TestCase
         $this->actingAs($u)->getJson('/api/subscriptions/current')->assertJsonPath('plan', 'monthly');
         $this->actingAs($referrer)->getJson('/api/profile/referrals')->assertJsonPath('total_referrals', 1)->assertJsonPath('earnings.0.bonus_amount', 49.9);
         $this->actingAs($u)->getJson('/api/plan-limits')->assertJsonPath('debts.limit', null);
+    }
+
+    public function test_sync_expenses_translates_payment_source_uuid(): void
+    {
+        // The client only knows payment sources by uuid; the expenses FK is the server's
+        // integer id — the push/pull must translate between the two or expenses referencing
+        // a locally-created payment source get rejected (the uuid doesn't fit the FK column).
+        $u = $this->user();
+        $sourceUuid = (string) Str::uuid();
+        $expenseUuid = (string) Str::uuid();
+        $now = now()->toISOString();
+
+        $this->actingAs($u)->postJson('/api/sync/payment_sources/push', ['rows' => [[
+            'uuid' => $sourceUuid, 'updated_at' => $now, 'deleted' => false,
+            'name' => 'Cash Wallet', 'type' => 'cash', 'icon' => 'wallet', 'color' => '#000', 'is_default' => false,
+        ]]])->assertOk()->assertJsonPath('results.0.status', 'accepted');
+
+        $push = $this->actingAs($u)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => $expenseUuid, 'updated_at' => $now, 'deleted' => false,
+            'description' => 'Coffee', 'amount' => 5, 'currency' => 'USD', 'date' => '2026-12-14',
+            'category' => 'Food', 'notes' => null, 'payment_source_id' => $sourceUuid, 'credit_card_settled' => false,
+        ]]])->assertOk();
+
+        $push->assertJsonPath('results.0.status', 'accepted');
+        $push->assertJsonPath('results.0.row.payment_source_id', $sourceUuid);
+        $this->assertDatabaseHas('expenses', [
+            'uuid' => $expenseUuid,
+            'payment_source_id' => PaymentSource::where('uuid', $sourceUuid)->value('id'),
+        ]);
+
+        $pull = $this->actingAs($u)->getJson('/api/sync/expenses')->assertOk()->json();
+        $this->assertSame($sourceUuid, collect($pull['data'])->firstWhere('uuid', $expenseUuid)['payment_source_id']);
     }
 
     public function test_public_endpoints(): void

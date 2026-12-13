@@ -67,7 +67,7 @@ class SyncController extends Controller
         }
 
         $fields = self::FIELDS[$module];
-        $rows = $query->orderBy('id')->get()->map(fn ($row) => $this->serialize($row, $fields));
+        $rows = $query->orderBy('id')->get()->map(fn ($row) => $this->serialize($row, $fields, $module));
 
         return ['data' => $rows, 'server_time' => now()->toISOString()];
     }
@@ -112,7 +112,7 @@ class SyncController extends Controller
         $deleted = ! empty($incoming['deleted']);
 
         if ($existing && $existing->updated_at && $existing->updated_at->gt($clientUpdatedAt)) {
-            return ['uuid' => $incoming['uuid'], 'status' => 'conflict', 'row' => $this->serialize($existing, $fields)];
+            return ['uuid' => $incoming['uuid'], 'status' => 'conflict', 'row' => $this->serialize($existing, $fields, $module)];
         }
 
         if (! $existing) {
@@ -127,7 +127,13 @@ class SyncController extends Controller
             $existing->restore();
         }
 
-        $existing->fill(array_intersect_key($incoming, array_flip($fields)));
+        $values = array_intersect_key($incoming, array_flip($fields));
+        if ($module === 'expenses' && array_key_exists('payment_source_id', $values)) {
+            // The client only ever knows payment sources by uuid (its local identity for them);
+            // translate to this user's server-side integer id before it hits the FK column.
+            $values['payment_source_id'] = $this->resolvePaymentSourceId($userId, $values['payment_source_id']);
+        }
+        $existing->fill($values);
         $this->applyDerived($module, $existing);
         $existing->save();
 
@@ -135,7 +141,16 @@ class SyncController extends Controller
             $existing->delete();
         }
 
-        return ['uuid' => $incoming['uuid'], 'status' => 'accepted', 'row' => $this->serialize($existing->fresh(), $fields)];
+        return ['uuid' => $incoming['uuid'], 'status' => 'accepted', 'row' => $this->serialize($existing->fresh(), $fields, $module)];
+    }
+
+    /** The client sends/expects payment_source_id as a uuid; the expenses table's FK is the server's integer id. */
+    private function resolvePaymentSourceId(int $userId, ?string $uuid): ?int
+    {
+        if ($uuid === null) {
+            return null;
+        }
+        return PaymentSource::withTrashed()->where('user_id', $userId)->where('uuid', $uuid)->value('id');
     }
 
     /** Status/settled_at are always fully derived from the amount fields — recomputed here as a safety net against a buggy or tampered client, mirroring Debt::recomputeStatus() / SalaryRecord::statusFor(). */
@@ -148,11 +163,16 @@ class SyncController extends Controller
         };
     }
 
-    private function serialize(Model $row, array $fields): array
+    private function serialize(Model $row, array $fields, string $module): array
     {
         $out = ['uuid' => $row->uuid, 'updated_at' => $row->updated_at?->toISOString(), 'deleted' => $row->deleted_at !== null];
         foreach ($fields as $f) {
             $out[$f] = $row->{$f};
+        }
+        if ($module === 'expenses') {
+            $out['payment_source_id'] = $row->payment_source_id
+                ? PaymentSource::withTrashed()->whereKey($row->payment_source_id)->value('uuid')
+                : null;
         }
         return $out;
     }
