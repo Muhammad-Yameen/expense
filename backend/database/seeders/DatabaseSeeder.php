@@ -15,7 +15,18 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         PlanLimitService::ensureDefaults();
-        AdSetting::query()->firstOrCreate([], ['is_enabled' => false, 'ad_unlock_amount' => 5]);
+        $adSettings = AdSetting::query()->firstOrCreate([], ['is_enabled' => false, 'ad_unlock_amount' => 5]);
+        // Google's official AdMob test ad unit ids (ca-app-pub-3940256099942544/...) — always
+        // fill, not just when the setting is created, so a reseed keeps the ad units testable
+        // until an admin sets real ones from AdsAdmin.
+        $adSettings->fill([
+            'admob_rewarded_ad_unit_id_ios' => 'ca-app-pub-3940256099942544/1712485313',
+            'admob_rewarded_ad_unit_id_android' => 'ca-app-pub-3940256099942544/5224354917',
+            'admob_banner_ad_unit_id_ios' => 'ca-app-pub-3940256099942544/2934735716',
+            'admob_banner_ad_unit_id_android' => 'ca-app-pub-3940256099942544/6300978111',
+            'admob_native_ad_unit_id_ios' => 'ca-app-pub-3940256099942544/3986624511',
+            'admob_native_ad_unit_id_android' => 'ca-app-pub-3940256099942544/2247696110',
+        ])->save();
 
         foreach ([
             ['DEFAULT', 'Everywhere else', 'USD', 4.99, 49.99],
