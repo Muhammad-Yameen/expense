@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdSetting;
+use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPricing;
 use App\Models\User;
 use App\Services\DefaultUserData;
@@ -284,10 +285,18 @@ class ApiTest extends TestCase
         $this->actingAs($u)->postJson('/api/ads/unlock/debts')->assertOk()->assertJsonPath('credits_granted', 2);
         $this->actingAs($u)->postJson('/api/debts', ['person_name' => 'P6', 'type' => 'owe', 'amount' => 1, 'currency' => 'USD', 'date' => '2026-12-01'])->assertCreated();
 
-        // Referral bonus goes to the referrer when the referred user subscribes.
+        // Direct purchase is disabled — there's no payment gateway yet.
+        $this->actingAs($u)->postJson('/api/subscriptions/subscribe', ['billing_cycle' => 'monthly'])->assertForbidden();
+
+        // Referral bonus goes to the referrer once an admin activates the referred user's request.
         $referrer = $this->user();
         $u->update(['used_referral_code' => $referrer->referral_code]);
-        $this->actingAs($u)->postJson('/api/subscriptions/subscribe', ['billing_cycle' => 'monthly'])->assertCreated()->assertJsonPath('currency', 'PKR');
+        $admin = $this->user('admin');
+        $plan = SubscriptionPlan::create(['key' => 'monthly', 'name' => 'Monthly', 'price' => 499, 'currency' => 'PKR', 'duration_days' => 30, 'is_active' => true]);
+        $req = $this->actingAs($u)->postJson('/api/subscription-requests', [
+            'subscription_plan_id' => $plan->id, 'phone' => '123', 'whatsapp' => '123',
+        ])->assertCreated()->json();
+        $this->actingAs($admin)->postJson("/api/admin/subscription-requests/{$req['id']}/activate", [])->assertOk();
         $this->actingAs($u)->getJson('/api/subscriptions/current')->assertJsonPath('plan', 'monthly');
         $this->actingAs($referrer)->getJson('/api/profile/referrals')->assertJsonPath('total_referrals', 1)->assertJsonPath('earnings.0.bonus_amount', 49.9);
         $this->actingAs($u)->getJson('/api/plan-limits')->assertJsonPath('debts.limit', null);

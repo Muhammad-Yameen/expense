@@ -42,7 +42,7 @@ class DebtController extends Controller
     {
         $this->authorizeOwner($request, $debt);
         $debt->fill($request->validate($this->rules(true)));
-        $this->recomputeStatus($debt);
+        $debt->recomputeStatus();
         $debt->save();
         return $debt;
     }
@@ -67,21 +67,9 @@ class DebtController extends Controller
         $this->authorizeOwner($request, $debt);
         $data = $request->validate(['amount' => ['required', 'numeric', 'gt:0']]);
         $debt->returned_amount = min($debt->amount, round($debt->returned_amount + $data['amount'], 2));
-        $this->recomputeStatus($debt);
+        $debt->recomputeStatus();
         $debt->save();
         return $debt;
-    }
-
-    private function recomputeStatus(Debt $debt): void
-    {
-        $debt->returned_amount = min($debt->returned_amount, $debt->amount);
-        if ($debt->returned_amount >= $debt->amount) {
-            $debt->status = 'settled';
-            $debt->settled_at ??= now();
-        } else {
-            $debt->status = $debt->returned_amount > 0 ? 'partial' : 'pending';
-            $debt->settled_at = null;
-        }
     }
 
     private function rules(bool $partial = false): array

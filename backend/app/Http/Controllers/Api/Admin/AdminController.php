@@ -403,7 +403,8 @@ class AdminController extends Controller
             $expires = \Illuminate\Support\Carbon::parse($started)->addDays($days);
         }
 
-        $sub = $subscriptionRequest->user->subscriptions()->create([
+        $user = $subscriptionRequest->user;
+        $sub = $user->subscriptions()->create([
             'billing_cycle' => $subscriptionRequest->plan_key,
             'country_code' => 'DEFAULT',
             'currency' => $subscriptionRequest->currency,
@@ -412,6 +413,26 @@ class AdminController extends Controller
             'started_at' => $started,
             'expires_at' => $expires,
         ]);
+
+        // Referral bonus goes to the referrer once the referred user's subscription is activated.
+        // The percentage comes from the user's country pricing; the amount is denominated in
+        // whatever the activated plan itself charges, since plans aren't priced per-country.
+        if ($user->used_referral_code) {
+            $referrer = User::where('referral_code', $user->used_referral_code)->first();
+            $pricing = \App\Http\Controllers\Api\SubscriptionController::pricingFor($user->country);
+            if ($referrer && $referrer->id !== $user->id && $pricing) {
+                ReferralEarning::create([
+                    'referrer_id' => $referrer->id,
+                    'referred_user_id' => $user->id,
+                    'subscription_id' => $sub->id,
+                    'bonus_percent' => $pricing->referral_bonus_percent,
+                    'subscription_price' => $subscriptionRequest->price,
+                    'bonus_amount' => round($subscriptionRequest->price * $pricing->referral_bonus_percent / 100, 2),
+                    'currency' => $subscriptionRequest->currency,
+                    'status' => 'pending',
+                ]);
+            }
+        }
 
         $subscriptionRequest->update([
             'status' => 'activated',

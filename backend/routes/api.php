@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PushTokenController;
 use App\Http\Controllers\Api\ReceiptScanController;
 use App\Http\Controllers\Api\SalaryController;
 use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\SyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => ['status' => 'ok']);
@@ -73,6 +74,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/debts/{debt}/return', [DebtController::class, 'recordReturn']);
     Route::apiResource('salary', SalaryController::class)->parameters(['salary' => 'salary']);
     Route::post('/salary/{salary}/payment', [SalaryController::class, 'addPayment']);
+
+    // ── Mobile offline-first sync (the mobile app's local SQLite mirror is the primary store) ──
+    Route::get('/sync/{module}', [SyncController::class, 'pull'])->where('module', 'categories|payment_sources|expenses|income_records|debts|salary_records');
+    Route::post('/sync/{module}/push', [SyncController::class, 'push'])->where('module', 'categories|payment_sources|expenses|income_records|debts|salary_records');
 
     Route::get('/subscriptions/pricing', [SubscriptionController::class, 'pricing']);
     Route::get('/subscriptions/current', [SubscriptionController::class, 'current']);

@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Debt;
+use App\Models\Expense;
+use App\Models\IncomeRecord;
+use App\Models\PaymentSource;
+use App\Models\SalaryRecord;
+use App\Services\DefaultUserData;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Throwable;
+
+/**
+ * One generic sync endpoint for every offline-first module instead of forking near-identical
+ * pull/push pairs per controller. The mobile app's local SQLite mirror is the primary store;
+ * this is just where it reconciles with the server, keyed by a client-generated UUID so
+ * retried pushes are naturally idempotent (upsert by (user_id, uuid), never by auto-increment id).
+ */
+class SyncController extends Controller
+{
+    private const REGISTRY = [
+        'categories' => Category::class,
+        'payment_sources' => PaymentSource::class,
+        'expenses' => Expense::class,
+        'income_records' => IncomeRecord::class,
+        'debts' => Debt::class,
+        'salary_records' => SalaryRecord::class,
+    ];
+
+    private const FIELDS = [
+        'categories' => ['name', 'icon', 'color'],
+        'payment_sources' => ['name', 'type', 'icon', 'color', 'is_default'],
+        'expenses' => ['description', 'amount', 'currency', 'date', 'category', 'notes', 'payment_source_id', 'credit_card_settled'],
+        'income_records' => ['amount', 'currency', 'source', 'description', 'date'],
+        'debts' => ['person_name', 'type', 'amount', 'returned_amount', 'currency', 'status', 'date', 'reason', 'settled_at'],
+        'salary_records' => ['month', 'expected_amount', 'received_amount', 'currency', 'status', 'notes', 'received_date'],
+    ];
+
+    /**
+     * since=null → the full current dataset (first login / fresh install): only live rows.
+     * since=<cursor> → an incremental pull: everything touched since then, tombstones included,
+     * so the client can mark its own local copies deleted instead of re-fetching everything.
+     */
+    public function pull(Request $request, string $module)
+    {
+        $modelClass = $this->resolveModule($module);
+        $data = $request->validate(['since' => ['nullable', 'date']]);
+        $user = $request->user();
+
+        // Pre-existing accounts from before registration started seeding these outright
+        // (PaymentSourceController::index() did this lazily) — mirrored here since the
+        // mobile app pulls through this endpoint instead of that one.
+        if ($module === 'payment_sources' && ! $user->paymentSources()->exists()) {
+            $user->paymentSources()->createMany(DefaultUserData::PAYMENT_SOURCES);
+        }
+
+        $query = $modelClass::withTrashed()->where('user_id', $user->id);
+        if ($data['since'] ?? null) {
+            $query->where('updated_at', '>', $data['since']);
+        } else {
+            $query->whereNull('deleted_at');
+        }
+
+        $fields = self::FIELDS[$module];
+        $rows = $query->orderBy('id')->get()->map(fn ($row) => $this->serialize($row, $fields));
+
+        return ['data' => $rows, 'server_time' => now()->toISOString()];
+    }
+
+    /**
+     * Upserts a batch of locally-changed rows by UUID. Conflict rule: last-write-wins by
+     * updated_at — if the server's copy is newer than what the client last saw, the server
+     * wins and its current row is handed back so the client overwrites its local copy instead
+     * of clobbering a change it never saw (e.g. made from a second device).
+     */
+    public function push(Request $request, string $module)
+    {
+        $modelClass = $this->resolveModule($module);
+        $fields = self::FIELDS[$module];
+        // validate() only asserts shape and would otherwise strip every field not named in its
+        // own rules — the real per-module field values are read straight off the request instead.
+        $request->validate([
+            'rows' => ['required', 'array', 'max:200'],
+            'rows.*.uuid' => ['required', 'uuid'],
+            'rows.*.updated_at' => ['required', 'date'],
+            'rows.*.deleted' => ['boolean'],
+        ]);
+        $user = $request->user();
+        $results = [];
+
+        foreach ($request->input('rows', []) as $incoming) {
+            try {
+                $results[] = $this->applyRow($modelClass, $fields, $module, $user->id, $incoming);
+            } catch (Throwable $e) {
+                $results[] = ['uuid' => $incoming['uuid'], 'status' => 'rejected', 'message' => $e->getMessage()];
+            }
+        }
+
+        return ['results' => $results, 'server_time' => now()->toISOString()];
+    }
+
+    private function applyRow(string $modelClass, array $fields, string $module, int $userId, array $incoming): array
+    {
+        /** @var Model|null $existing */
+        $existing = $modelClass::withTrashed()->where('user_id', $userId)->where('uuid', $incoming['uuid'])->first();
+        $clientUpdatedAt = Carbon::parse($incoming['updated_at']);
+        $deleted = ! empty($incoming['deleted']);
+
+        if ($existing && $existing->updated_at && $existing->updated_at->gt($clientUpdatedAt)) {
+            return ['uuid' => $incoming['uuid'], 'status' => 'conflict', 'row' => $this->serialize($existing, $fields)];
+        }
+
+        if (! $existing) {
+            // A tombstone for a row the server never had (e.g. created and deleted entirely offline) — nothing to do.
+            if ($deleted) {
+                return ['uuid' => $incoming['uuid'], 'status' => 'accepted'];
+            }
+            $existing = new $modelClass();
+            $existing->user_id = $userId;
+            $existing->uuid = $incoming['uuid'];
+        } elseif ($existing->trashed() && ! $deleted) {
+            $existing->restore();
+        }
+
+        $existing->fill(array_intersect_key($incoming, array_flip($fields)));
+        $this->applyDerived($module, $existing);
+        $existing->save();
+
+        if ($deleted && ! $existing->trashed()) {
+            $existing->delete();
+        }
+
+        return ['uuid' => $incoming['uuid'], 'status' => 'accepted', 'row' => $this->serialize($existing->fresh(), $fields)];
+    }
+
+    /** Status/settled_at are always fully derived from the amount fields — recomputed here as a safety net against a buggy or tampered client, mirroring Debt::recomputeStatus() / SalaryRecord::statusFor(). */
+    private function applyDerived(string $module, Model $row): void
+    {
+        match ($module) {
+            'debts' => $row->recomputeStatus(),
+            'salary_records' => $row->status = SalaryRecord::statusFor((float) $row->expected_amount, (float) $row->received_amount),
+            default => null,
+        };
+    }
+
+    private function serialize(Model $row, array $fields): array
+    {
+        $out = ['uuid' => $row->uuid, 'updated_at' => $row->updated_at?->toISOString(), 'deleted' => $row->deleted_at !== null];
+        foreach ($fields as $f) {
+            $out[$f] = $row->{$f};
+        }
+        return $out;
+    }
+
+    private function resolveModule(string $module): string
+    {
+        abort_unless(isset(self::REGISTRY[$module]), 404, 'Unknown sync module.');
+        return self::REGISTRY[$module];
+    }
+}
