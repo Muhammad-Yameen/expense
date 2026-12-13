@@ -53,7 +53,7 @@ class PlanLimitController extends Controller
         return ['ok' => true, 'credits_granted' => $amount];
     }
 
-    /** Starts one of the 2 ad slots needed for 24h free access; returns a one-time token for freeAccessComplete(). */
+    /** Starts one of the 2 ad slots needed for 4h free access; returns a one-time token for freeAccessComplete(). */
     public function freeAccessStart(Request $request)
     {
         $data = $request->validate(['slot' => ['required', 'integer', 'in:1,2']]);
@@ -70,7 +70,7 @@ class PlanLimitController extends Controller
     /**
      * Marks a slot's ad as watched. Replaying the same token is a no-op, so a captured
      * claim call can't be resent to count twice. Once both slots are complete within the
-     * same short window, grants 24h free access and marks both claims redeemed so they
+     * same short window, grants 4h free access and marks both claims redeemed so they
      * can't be reused to grant it again.
      *
      * NOTE: this only proves the client called this endpoint, not that the ad actually
@@ -104,7 +104,7 @@ class PlanLimitController extends Controller
 
         $user->adFreeAccessClaims()->whereIn('id', $completed->pluck('id'))->update(['redeemed' => true]);
         $base = $user->ad_free_access_until?->isFuture() ? $user->ad_free_access_until : now();
-        $user->update(['ad_free_access_until' => $base->copy()->addHours(24)]);
+        $user->update(['ad_free_access_until' => $base->copy()->addHours(4)]);
 
         return ['granted' => true, 'ad_free_access_until' => $user->ad_free_access_until];
     }
