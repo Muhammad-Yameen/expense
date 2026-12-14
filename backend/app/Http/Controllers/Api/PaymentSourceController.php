@@ -30,6 +30,7 @@ class PaymentSourceController extends Controller
             'icon' => ['nullable', 'string', 'max:16'],
             'color' => ['nullable', 'string', 'max:16'],
             'is_default' => ['sometimes', 'boolean'],
+            'billing_date' => ['nullable', 'integer', 'between:1,31'],
         ]);
         $check = $limits->check($request->user(), 'payment_sources');
         if (! $check['allowed']) {
@@ -62,6 +63,7 @@ class PaymentSourceController extends Controller
             'icon' => ['sometimes', 'string', 'max:16'],
             'color' => ['sometimes', 'string', 'max:16'],
             'is_default' => ['sometimes', 'boolean'],
+            'billing_date' => ['nullable', 'integer', 'between:1,31'],
         ]);
         DB::transaction(function () use ($request, $paymentSource, $data) {
             if (! empty($data['is_default'])) {

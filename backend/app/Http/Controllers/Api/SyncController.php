@@ -34,7 +34,7 @@ class SyncController extends Controller
 
     private const FIELDS = [
         'categories' => ['name', 'icon', 'color'],
-        'payment_sources' => ['name', 'type', 'icon', 'color', 'is_default'],
+        'payment_sources' => ['name', 'type', 'icon', 'color', 'is_default', 'billing_date'],
         'expenses' => ['description', 'amount', 'currency', 'date', 'category', 'notes', 'payment_source_id', 'credit_card_settled'],
         'income_records' => ['amount', 'currency', 'source', 'description', 'date'],
         'debts' => ['person_name', 'type', 'amount', 'returned_amount', 'currency', 'status', 'date', 'reason', 'settled_at'],
