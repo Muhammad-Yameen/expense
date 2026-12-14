@@ -11,7 +11,7 @@ class CategoryController extends Controller
 {
     public function index(Request $request)
     {
-        return $request->user()->categories()->orderBy('name')->get();
+        return $request->user()->categories()->latest('id')->get();
     }
 
     public function store(Request $request, PlanLimitService $limits)
