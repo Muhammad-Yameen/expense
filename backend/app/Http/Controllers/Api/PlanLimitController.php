@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AdSetting;
 use App\Models\AdUnlock;
+use App\Models\PlanLimit;
 use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +15,19 @@ class PlanLimitController extends Controller
     public function index(Request $request, PlanLimitService $limits)
     {
         return $limits->all($request->user());
+    }
+
+    /**
+     * Public counterpart of index(): just the admin-configured free-plan ceiling per module,
+     * with no `current`/`adCreditsRemaining` (those are necessarily per-account). Guest mode
+     * uses this so its local limits track the admin panel instead of a hardcoded guess.
+     */
+    public function publicLimits()
+    {
+        PlanLimitService::ensureDefaults();
+        return PlanLimit::where('plan_type', 'free')
+            ->get(['module', 'max_records'])
+            ->mapWithKeys(fn ($row) => [$row->module => ['limit' => $row->max_records]]);
     }
 
     public function config()

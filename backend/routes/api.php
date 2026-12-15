@@ -28,6 +28,16 @@ Route::prefix('public')->group(function () {
     Route::get('/pricing', [PublicController::class, 'pricing']);
     Route::get('/seo/{pageKey}', [PublicController::class, 'seo']);
     Route::post('/contact', [PublicController::class, 'contact'])->middleware('throttle:5,1');
+
+    // Public counterparts of the authenticated /ads/config, /receipts/scan-config and
+    // /plan-limits below — same admin-configured settings, nothing user-specific or secret in
+    // them (AdMob unit ids ship inside the client bundle regardless), so safe with no token.
+    // These are additions, not replacements: the authenticated routes are untouched and every
+    // existing signed-in call site keeps hitting those exactly as before. publicLimits() omits
+    // the per-user `current`/`adCreditsRemaining` fields that only make sense for one account.
+    Route::get('/ads/config', [PlanLimitController::class, 'config']);
+    Route::get('/receipts/scan-config', [ReceiptScanController::class, 'config']);
+    Route::get('/plan-limits', [PlanLimitController::class, 'publicLimits']);
 });
 
 // ── Auth ──────────────────────────────────────────────────────────────────
