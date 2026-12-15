@@ -24,6 +24,7 @@ class PlanLimitController extends Controller
             'google_ads_client_id' => $s?->google_ads_client_id,
             'google_ads_slot_id' => $s?->google_ads_slot_id,
             'ad_unlock_amount' => $s?->ad_unlock_amount ?? 5,
+            'ad_free_access_hours' => $s?->ad_free_access_hours ?? 4,
             'admob_rewarded_ad_unit_id_ios' => $s?->admob_rewarded_ad_unit_id_ios,
             'admob_rewarded_ad_unit_id_android' => $s?->admob_rewarded_ad_unit_id_android,
             'admob_banner_ad_unit_id_ios' => $s?->admob_banner_ad_unit_id_ios,
@@ -53,7 +54,7 @@ class PlanLimitController extends Controller
         return ['ok' => true, 'credits_granted' => $amount];
     }
 
-    /** Starts one of the 2 ad slots needed for 4h free access; returns a one-time token for freeAccessComplete(). */
+    /** Starts one of the 2 ad slots needed for free access (duration set by an admin); returns a one-time token for freeAccessComplete(). */
     public function freeAccessStart(Request $request)
     {
         $data = $request->validate(['slot' => ['required', 'integer', 'in:1,2']]);
@@ -70,8 +71,9 @@ class PlanLimitController extends Controller
     /**
      * Marks a slot's ad as watched. Replaying the same token is a no-op, so a captured
      * claim call can't be resent to count twice. Once both slots are complete within the
-     * same short window, grants 4h free access and marks both claims redeemed so they
-     * can't be reused to grant it again.
+     * same short window, grants free access for the admin-configured number of hours
+     * (stacking on top of any time still remaining) and marks both claims redeemed so
+     * they can't be reused to grant it again.
      *
      * NOTE: this only proves the client called this endpoint, not that the ad actually
      * played to completion. Real hardening needs AdMob Server-Side Verification (SSV),
@@ -103,8 +105,9 @@ class PlanLimitController extends Controller
         }
 
         $user->adFreeAccessClaims()->whereIn('id', $completed->pluck('id'))->update(['redeemed' => true]);
+        $hours = AdSetting::query()->first()?->ad_free_access_hours ?? 4;
         $base = $user->ad_free_access_until?->isFuture() ? $user->ad_free_access_until : now();
-        $user->update(['ad_free_access_until' => $base->copy()->addHours(4)]);
+        $user->update(['ad_free_access_until' => $base->copy()->addHours($hours)]);
 
         return ['granted' => true, 'ad_free_access_until' => $user->ad_free_access_until];
     }

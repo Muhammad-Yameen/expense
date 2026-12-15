@@ -13,7 +13,7 @@ class AdSetting extends Model
 
     protected function casts(): array
     {
-        return ['is_enabled' => 'boolean', 'ad_unlock_amount' => 'integer'];
+        return ['is_enabled' => 'boolean', 'ad_unlock_amount' => 'integer', 'ad_free_access_hours' => 'integer'];
     }
 
 }

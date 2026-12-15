@@ -8,6 +8,7 @@ interface Ads {
   google_ads_client_id: string | null
   google_ads_slot_id: string | null
   ad_unlock_amount: number
+  ad_free_access_hours: number
   admob_rewarded_ad_unit_id_ios: string | null
   admob_rewarded_ad_unit_id_android: string | null
   admob_banner_ad_unit_id_ios: string | null
@@ -32,6 +33,13 @@ export default function AdsAdmin() {
             <input type="checkbox" className="h-5 w-5" checked={f.is_enabled} onChange={(e) => setF({ ...f, is_enabled: e.target.checked })} />
           </label>
           <Field label="Records unlocked per ad"><Input type="number" min="1" value={f.ad_unlock_amount} onChange={(e) => setF({ ...f, ad_unlock_amount: Number(e.target.value) })} /></Field>
+
+          <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+            <p className="font-medium">Mobile app — watch 2 ads for free access</p>
+            <Field label="Free access hours granted" hint="How many hours of premium-like access a user gets for watching 2 rewarded videos. Watching another 2 before it expires stacks on top instead of replacing it.">
+              <Input type="number" min="1" max="168" value={f.ad_free_access_hours} onChange={(e) => setF({ ...f, ad_free_access_hours: Number(e.target.value) })} />
+            </Field>
+          </div>
 
           <div className="space-y-4 rounded-lg border border-slate-200 p-4">
             <p className="font-medium">Mobile app — rewarded video (AdMob)</p>
