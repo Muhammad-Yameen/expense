@@ -42,6 +42,23 @@ class SyncController extends Controller
     ];
 
     /**
+     * Fields cast as a plain DATE (`date:Y-m-d`), not a datetime — the DB column itself is DATE,
+     * which MySQL in strict mode rejects outright if ever given a full timestamp string. Both
+     * serialize() (outgoing) and applyRow() (incoming) use this list, for opposite reasons: a
+     * Carbon instance read straight off the model JSON-encodes as a full ISO datetime regardless
+     * of the cast's display format, so these must be explicitly reformatted before they leave the
+     * server; a client that already has one of those malformed strings cached locally (from
+     * before this was fixed) needs it corrected back to a plain date before it can ever be saved
+     * again, or it fails with "Incorrect date value" every time, forever.
+     */
+    private const DATE_ONLY_FIELDS = [
+        'expenses' => ['date'],
+        'income_records' => ['date'],
+        'debts' => ['date'],
+        'salary_records' => ['received_date'],
+    ];
+
+    /**
      * since=null → the full current dataset (first login / fresh install): only live rows.
      * since=<cursor> → an incremental pull: everything touched since then, tombstones included,
      * so the client can mark its own local copies deleted instead of re-fetching everything.
@@ -134,6 +151,14 @@ class SyncController extends Controller
             // translate to this user's server-side integer id before it hits the FK column.
             $values['payment_source_id'] = $this->resolvePaymentSourceId($userId, $values['payment_source_id']);
         }
+        foreach (self::DATE_ONLY_FIELDS[$module] ?? [] as $dateField) {
+            // Self-heals a client that still has a pre-fix full-datetime string cached locally
+            // (see DATE_ONLY_FIELDS) — without this it can never push that row again, since the
+            // DATE column rejects it every single time no matter how many uuids it's retried with.
+            if (array_key_exists($dateField, $values) && $values[$dateField] !== null) {
+                $values[$dateField] = Carbon::parse($values[$dateField])->toDateString();
+            }
+        }
         $existing->fill($values);
         $this->applyDerived($module, $existing);
 
@@ -211,8 +236,14 @@ class SyncController extends Controller
     private function serialize(Model $row, array $fields, string $module): array
     {
         $out = ['uuid' => $row->uuid, 'updated_at' => $row->updated_at?->toISOString(), 'deleted' => $row->deleted_at !== null];
+        $dateOnlyFields = self::DATE_ONLY_FIELDS[$module] ?? [];
         foreach ($fields as $f) {
-            $out[$f] = $row->{$f};
+            $value = $row->{$f};
+            // A date-cast attribute is a Carbon instance; JSON-encoding it directly ignores the
+            // cast's own display format and always emits a full ISO datetime (see
+            // DATE_ONLY_FIELDS) — reformat it explicitly so the client only ever receives a
+            // plain date for these, never something it can't save back later.
+            $out[$f] = in_array($f, $dateOnlyFields, true) && $value instanceof Carbon ? $value->toDateString() : $value;
         }
         if ($module === 'expenses') {
             $out['payment_source_id'] = $row->payment_source_id

@@ -390,6 +390,40 @@ class ApiTest extends TestCase
         );
     }
 
+    public function test_sync_pull_never_sends_a_date_field_as_a_full_datetime(): void
+    {
+        // Expense::date (and debts.date, income_records.date, salary_records.received_date) is
+        // cast as `date:Y-m-d`, but accessing it returns a Carbon instance — JSON-encoding that
+        // directly ignores the cast's display format and emits a full ISO datetime instead, which
+        // the client then caches locally and can never push back (a DATE column rejects it
+        // outright). serialize() must always return a plain 'Y-m-d' string for these fields.
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => (string) Str::uuid(), 'updated_at' => now()->toISOString(), 'deleted' => false,
+            'description' => 'Coffee', 'amount' => 5, 'currency' => 'USD', 'date' => '2026-12-14',
+            'category' => 'Food', 'notes' => null, 'payment_source_id' => null, 'credit_card_settled' => false,
+        ]]])->assertOk()->assertJsonPath('results.0.row.date', '2026-12-14');
+
+        $pull = $this->actingAs($u)->getJson('/api/sync/expenses')->assertOk()->json();
+        $this->assertSame('2026-12-14', collect($pull['data'])->first()['date']);
+    }
+
+    public function test_sync_push_recovers_a_date_field_already_corrupted_as_a_full_datetime(): void
+    {
+        // A client that received the malformed value from before the previous test's fix would
+        // have it cached locally and keep resending it — this must be normalized back to a plain
+        // date and saved, not rejected with "Incorrect date value" forever.
+        $u = $this->user();
+        $push = $this->actingAs($u)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => (string) Str::uuid(), 'updated_at' => now()->toISOString(), 'deleted' => false,
+            'description' => 'Corrupted date', 'amount' => 5, 'currency' => 'USD', 'date' => '2026-12-16T00:00:00.000000Z',
+            'category' => 'Food', 'notes' => null, 'payment_source_id' => null, 'credit_card_settled' => false,
+        ]]])->assertOk();
+
+        $push->assertJsonPath('results.0.status', 'accepted');
+        $push->assertJsonPath('results.0.row.date', '2026-12-16');
+    }
+
     public function test_public_endpoints(): void
     {
         $this->seed();
