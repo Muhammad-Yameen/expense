@@ -367,6 +367,29 @@ class ApiTest extends TestCase
         $this->assertDatabaseMissing('expenses', ['user_id' => $other->id, 'description' => 'Other expense']);
     }
 
+    public function test_sync_push_does_not_misread_an_unrelated_db_error_as_a_duplicate_uuid(): void
+    {
+        // QueryException::getMessage() always appends the full SQL, so an insert that fails for
+        // any reason mentions "uuid" in the message just because it's one of the columns being
+        // inserted — a message-text check alone would wrongly treat every failure as a uuid
+        // collision and keep reassigning uuids forever instead of surfacing the real problem.
+        // This sends a row missing the required `description` column (a NOT NULL violation that
+        // has nothing to do with uuid) and checks it comes back as a genuine, diagnosable rejection.
+        $u = $this->user();
+        $push = $this->actingAs($u)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => (string) Str::uuid(), 'updated_at' => now()->toISOString(), 'deleted' => false,
+            'amount' => 10, 'currency' => 'USD', 'date' => '2026-12-14',
+            'category' => 'Food', 'notes' => null, 'payment_source_id' => null, 'credit_card_settled' => false,
+        ]]])->assertOk();
+
+        $push->assertJsonPath('results.0.status', 'rejected');
+        $push->assertJsonMissingPath('results.0.reason');
+        $this->assertStringNotContainsString(
+            'different account',
+            $push->json('results.0.message'),
+        );
+    }
+
     public function test_public_endpoints(): void
     {
         $this->seed();

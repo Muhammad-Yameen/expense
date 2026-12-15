@@ -140,7 +140,16 @@ class SyncController extends Controller
         try {
             $existing->save();
         } catch (\Illuminate\Database\QueryException $e) {
-            if (! $isNew || ! str_contains($e->getMessage(), 'uuid')) {
+            // QueryException::getMessage() always appends the full SQL ("... (SQL: insert into
+            // `expenses` (`uuid`, ...) values (...))"), so every insert on these tables mentions
+            // "uuid" in the message regardless of what actually failed — checking the message
+            // text wrongly treated ANY insert failure as a uuid collision, endlessly reassigning
+            // uuids without ever fixing (or even surfacing) the real cause. errorInfo is the raw
+            // driver error ([SQLSTATE, driver code, driver message]) with no SQL attached, so it
+            // actually distinguishes a genuine duplicate-key hit from anything else.
+            [, $driverCode, $driverMessage] = $e->errorInfo ?? [null, null, ''];
+            $isDuplicateKey = $driverCode === 1062 || str_contains((string) $driverMessage, 'UNIQUE constraint failed');
+            if (! $isNew || ! $isDuplicateKey || ! str_contains((string) $driverMessage, 'uuid')) {
                 throw $e;
             }
             // The lookup above found nothing for this user, but the uuid column's global unique
