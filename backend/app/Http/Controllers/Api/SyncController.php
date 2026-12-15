@@ -115,7 +115,8 @@ class SyncController extends Controller
             return ['uuid' => $incoming['uuid'], 'status' => 'conflict', 'row' => $this->serialize($existing, $fields, $module)];
         }
 
-        if (! $existing) {
+        $isNew = ! $existing;
+        if ($isNew) {
             // A tombstone for a row the server never had (e.g. created and deleted entirely offline) — nothing to do.
             if ($deleted) {
                 return ['uuid' => $incoming['uuid'], 'status' => 'accepted'];
@@ -135,7 +136,27 @@ class SyncController extends Controller
         }
         $existing->fill($values);
         $this->applyDerived($module, $existing);
-        $existing->save();
+
+        try {
+            $existing->save();
+        } catch (\Illuminate\Database\QueryException $e) {
+            // The lookup above found nothing, but something else (a second device, a retried
+            // request after a dropped response, an overlapping sync pass) created this exact
+            // uuid in the gap between that lookup and this insert, and the uuid column's unique
+            // index rejected ours. Re-fetch what it created and apply this update on top of it
+            // instead of failing the row outright — any other constraint violation still bubbles
+            // up as a genuine rejection.
+            if (! $isNew || ! str_contains($e->getMessage(), 'uuid')) {
+                throw $e;
+            }
+            $existing = $modelClass::withTrashed()->where('user_id', $userId)->where('uuid', $incoming['uuid'])->firstOrFail();
+            if ($existing->trashed() && ! $deleted) {
+                $existing->restore();
+            }
+            $existing->fill($values);
+            $this->applyDerived($module, $existing);
+            $existing->save();
+        }
 
         if ($deleted && ! $existing->trashed()) {
             $existing->delete();
