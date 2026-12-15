@@ -336,6 +336,37 @@ class ApiTest extends TestCase
         $this->assertSame($sourceUuid, collect($pull['data'])->firstWhere('uuid', $expenseUuid)['payment_source_id']);
     }
 
+    public function test_sync_push_rejects_uuid_already_owned_by_a_different_account(): void
+    {
+        // A client-generated uuid can, rarely, collide with one another account already used
+        // (e.g. data that leaked across accounts on-device before that was fixed client-side).
+        // The uuid column is globally unique, so this account can never create a row with that
+        // exact id — the push must say so distinctly instead of a raw 500, so the client can
+        // recover by giving the row a new uuid instead of retrying the same one forever.
+        $owner = $this->user();
+        $other = $this->user();
+        $sharedUuid = (string) Str::uuid();
+        $now = now()->toISOString();
+
+        $this->actingAs($owner)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => $sharedUuid, 'updated_at' => $now, 'deleted' => false,
+            'description' => 'Owner expense', 'amount' => 10, 'currency' => 'USD', 'date' => '2026-12-14',
+            'category' => 'Food', 'notes' => null, 'payment_source_id' => null, 'credit_card_settled' => false,
+        ]]])->assertOk()->assertJsonPath('results.0.status', 'accepted');
+
+        $push = $this->actingAs($other)->postJson('/api/sync/expenses/push', ['rows' => [[
+            'uuid' => $sharedUuid, 'updated_at' => $now, 'deleted' => false,
+            'description' => 'Other expense', 'amount' => 20, 'currency' => 'USD', 'date' => '2026-12-14',
+            'category' => 'Travel', 'notes' => null, 'payment_source_id' => null, 'credit_card_settled' => false,
+        ]]])->assertOk();
+
+        $push->assertJsonPath('results.0.status', 'rejected');
+        $push->assertJsonPath('results.0.reason', 'duplicate_uuid');
+        // The owner's row must be untouched by the other account's rejected attempt.
+        $this->assertDatabaseHas('expenses', ['uuid' => $sharedUuid, 'user_id' => $owner->id, 'description' => 'Owner expense']);
+        $this->assertDatabaseMissing('expenses', ['user_id' => $other->id, 'description' => 'Other expense']);
+    }
+
     public function test_public_endpoints(): void
     {
         $this->seed();

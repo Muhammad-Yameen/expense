@@ -140,22 +140,37 @@ class SyncController extends Controller
         try {
             $existing->save();
         } catch (\Illuminate\Database\QueryException $e) {
-            // The lookup above found nothing, but something else (a second device, a retried
-            // request after a dropped response, an overlapping sync pass) created this exact
-            // uuid in the gap between that lookup and this insert, and the uuid column's unique
-            // index rejected ours. Re-fetch what it created and apply this update on top of it
-            // instead of failing the row outright — any other constraint violation still bubbles
-            // up as a genuine rejection.
             if (! $isNew || ! str_contains($e->getMessage(), 'uuid')) {
                 throw $e;
             }
-            $existing = $modelClass::withTrashed()->where('user_id', $userId)->where('uuid', $incoming['uuid'])->firstOrFail();
-            if ($existing->trashed() && ! $deleted) {
-                $existing->restore();
+            // The lookup above found nothing for this user, but the uuid column's global unique
+            // index rejected the insert anyway, so a row with this exact uuid exists somewhere.
+            $winner = $modelClass::withTrashed()->where('user_id', $userId)->where('uuid', $incoming['uuid'])->first();
+            if ($winner) {
+                // It's this same account's own row: a concurrent push (a second device, a
+                // retried request, an overlapping sync pass) created it in the gap between our
+                // lookup and this insert. Apply this update on top of it instead of failing.
+                $existing = $winner;
+                if ($existing->trashed() && ! $deleted) {
+                    $existing->restore();
+                }
+                $existing->fill($values);
+                $this->applyDerived($module, $existing);
+                $existing->save();
+            } else {
+                // The uuid belongs to a DIFFERENT account entirely (a client-side uuid can
+                // collide with another device/account's — e.g. data that leaked across
+                // accounts before that was fixed client-side). This id can never be accepted
+                // for this account no matter how many times it's retried as-is; tell the client
+                // so it can give the row a fresh uuid and push it again as the new record it
+                // actually is here, instead of rejecting it forever.
+                return [
+                    'uuid' => $incoming['uuid'],
+                    'status' => 'rejected',
+                    'reason' => 'duplicate_uuid',
+                    'message' => 'This id is already used by a different account — it will be re-sent with a new id.',
+                ];
             }
-            $existing->fill($values);
-            $this->applyDerived($module, $existing);
-            $existing->save();
         }
 
         if ($deleted && ! $existing->trashed()) {
