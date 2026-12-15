@@ -42,7 +42,7 @@ export function LimitBanner({ module, label }: { module: 'expenses' | 'debts' | 
             <PlayCircle className="h-4 w-4" /> Watch an ad for more
           </Button>
         )}
-        <Link to="/app/subscription" className="rounded-lg bg-brand-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-800">Upgrade</Link>
+        <Link to="/app/subscription" className="rounded-lg bg-brand-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-800">Go Premium</Link>
       </span>
     </div>
   )

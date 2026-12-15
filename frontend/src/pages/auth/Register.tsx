@@ -32,7 +32,7 @@ export default function Register() {
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="Free forever. Upgrade any time."
+    <AuthShell title="Create your account" subtitle="Free forever. Go Premium any time."
       footer={<>Already have an account? <Link to="/login" className="font-medium text-brand-700">Log in</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
