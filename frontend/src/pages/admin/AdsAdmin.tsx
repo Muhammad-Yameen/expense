@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import { useApi, useApiMutation } from '../../lib/hooks'
+import { formatDuration } from '../../lib/format'
 import { Alert, Button, Card, Field, Input, Loading, PageHeader } from '../../components/ui'
 
 interface Ads {
@@ -8,7 +9,7 @@ interface Ads {
   google_ads_client_id: string | null
   google_ads_slot_id: string | null
   ad_unlock_amount: number
-  ad_free_access_hours: number
+  ad_free_access_minutes: number
   admob_rewarded_ad_unit_id_ios: string | null
   admob_rewarded_ad_unit_id_android: string | null
   admob_banner_ad_unit_id_ios: string | null
@@ -36,8 +37,8 @@ export default function AdsAdmin() {
 
           <div className="space-y-4 rounded-lg border border-slate-200 p-4">
             <p className="font-medium">Mobile app — watch 2 ads for free access</p>
-            <Field label="Free access hours granted" hint="How many hours of premium-like access a user gets for watching 2 rewarded videos. Watching another 2 before it expires stacks on top instead of replacing it.">
-              <Input type="number" min="1" max="168" value={f.ad_free_access_hours} onChange={(e) => setF({ ...f, ad_free_access_hours: Number(e.target.value) })} />
+            <Field label="Free access granted (minutes)" hint={`How long a user gets premium-like access for watching 2 rewarded videos — currently ${formatDuration(f.ad_free_access_minutes)}. Watching another 2 before it expires stacks on top instead of replacing it.`}>
+              <Input type="number" min="1" max="10080" value={f.ad_free_access_minutes} onChange={(e) => setF({ ...f, ad_free_access_minutes: Number(e.target.value) })} />
             </Field>
           </div>
 

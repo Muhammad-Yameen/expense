@@ -240,7 +240,7 @@ class AdminController extends Controller
     // ── Ads ─────────────────────────────────────────────────────────────
     public function adSettings()
     {
-        return AdSetting::query()->firstOrCreate([], ['is_enabled' => false, 'ad_unlock_amount' => 5, 'ad_free_access_hours' => 4]);
+        return AdSetting::query()->firstOrCreate([], ['is_enabled' => false, 'ad_unlock_amount' => 5, 'ad_free_access_minutes' => 240]);
     }
 
     public function updateAdSettings(Request $request)
@@ -250,7 +250,7 @@ class AdminController extends Controller
             'google_ads_client_id' => ['nullable', 'string', 'max:255'],
             'google_ads_slot_id' => ['nullable', 'string', 'max:255'],
             'ad_unlock_amount' => ['sometimes', 'integer', 'between:1,1000'],
-            'ad_free_access_hours' => ['sometimes', 'integer', 'between:1,168'],
+            'ad_free_access_minutes' => ['sometimes', 'integer', 'between:1,10080'],
             'admob_rewarded_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],
             'admob_rewarded_ad_unit_id_android' => ['nullable', 'string', 'max:255'],
             'admob_banner_ad_unit_id_ios' => ['nullable', 'string', 'max:255'],

@@ -41,3 +41,13 @@ export function shiftMonth(ym: string, delta: number): string {
   const d = new Date(y, m - 1 + delta, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+/** e.g. 90 -> "1h 30m", 1500 -> "1d 1h", 60 -> "1h". */
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const mins = minutes % 60
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+}
