@@ -5,7 +5,7 @@ import { useSeo } from '../../lib/useSeo'
 import { Alert, Button, Field, Input, Textarea } from '../../components/ui'
 
 export default function Contact() {
-  useSeo('contact', 'Contact — Expense Manager')
+  useSeo('contact', 'Contact — Cash Track')
   const empty = { name: '', email: '', subject: '', message: '' }
   const [form, setForm] = useState(empty)
   const [errors, setErrors] = useState<Record<string, string>>({})

@@ -42,10 +42,10 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach ([
-            'home' => ['Expense Manager — Track expenses, debts and salary', 'A calm, simple way to track daily expenses, money you owe or are owed, and your salary.'],
-            'pricing' => ['Pricing — Expense Manager', 'Free to start. Upgrade for unlimited records.'],
-            'about' => ['About — Expense Manager', 'Why we built a quiet, focused personal finance tool.'],
-            'contact' => ['Contact — Expense Manager', 'Questions or feedback? Get in touch.'],
+            'home' => ['Cash Track — Track expenses, debts and salary', 'A calm, simple way to track daily expenses, money you owe or are owed, and your salary.'],
+            'pricing' => ['Pricing — Cash Track', 'Free to start. Upgrade for unlimited records.'],
+            'about' => ['About — Cash Track', 'Why we built a quiet, focused personal finance tool.'],
+            'contact' => ['Contact — Cash Track', 'Questions or feedback? Get in touch.'],
         ] as $key => [$title, $desc]) {
             SeoSetting::firstOrCreate(['page_key' => $key], ['page_title' => $title, 'meta_description' => $desc]);
         }

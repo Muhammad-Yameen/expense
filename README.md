@@ -1,4 +1,4 @@
-# Expense Manager — Laravel API + React
+# Cash Track — Laravel API + React
 
 A rebuild of the old "Ledger" app (Express + Drizzle) as two clean projects:
 

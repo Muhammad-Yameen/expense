@@ -39,7 +39,7 @@ const steps = [
 export default function Home() {
   const pageRef = useRef<HTMLElement>(null)
 
-  useSeo('home', 'Expense Manager — Track expenses, debts and salary')
+  useSeo('home', 'Cash Track — Track expenses, debts and salary')
 
   useEffect(() => {
     const elements = pageRef.current?.querySelectorAll<HTMLElement>('.scroll-reveal')

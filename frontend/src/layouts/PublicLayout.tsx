@@ -67,7 +67,7 @@ export default function PublicLayout() {
             </ul>
           </div>
         </div>
-        <p className="border-t border-slate-200 py-5 text-center text-xs text-slate-500">© {new Date().getFullYear()} Expense Manager. All rights reserved.</p>
+        <p className="border-t border-slate-200 py-5 text-center text-xs text-slate-500">© {new Date().getFullYear()} Cash Track. All rights reserved.</p>
       </footer>
     </div>
   )

@@ -1,6 +1,6 @@
 import { Wallet } from 'lucide-react'
 
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Expense Manager'
+export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Cash Track'
 
 export function Logo({ light }: { light?: boolean }) {
   return (

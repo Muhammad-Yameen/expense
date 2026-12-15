@@ -2,7 +2,7 @@ import { Heart, Lock, Sprout } from 'lucide-react'
 import { useSeo } from '../../lib/useSeo'
 
 export default function About() {
-  useSeo('about', 'About — Expense Manager')
+  useSeo('about', 'About — Cash Track')
   return (
     <div className="mx-auto max-w-3xl px-4 py-20">
       <h1 className="text-4xl font-bold tracking-tight">Like a notebook, but smarter.</h1>
@@ -11,7 +11,7 @@ export default function About() {
         who you lent money to, and whether your salary arrived in full.
       </p>
       <p className="mt-4 text-slate-600">
-        Expense Manager is built for real life: salaries that come in parts, friends who pay you back slowly, and wallets that hold more than one currency.
+        Cash Track is built for real life: salaries that come in parts, friends who pay you back slowly, and wallets that hold more than one currency.
       </p>
       <div className="mt-12 grid gap-6 sm:grid-cols-3">
         {[[Lock, 'Private by default', 'Your records are yours. We never sell your data.'],

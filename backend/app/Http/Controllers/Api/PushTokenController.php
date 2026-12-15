@@ -34,7 +34,7 @@ class PushTokenController extends Controller
             return response()->json(['message' => 'No device is registered for push notifications yet.'], 422);
         }
 
-        $sent = $push->send($user, 'Expense Manager', 'This is a test push notification. If you can see this, it works!');
+        $sent = $push->send($user, 'Cash Track', 'This is a test push notification. If you can see this, it works!');
 
         return $sent
             ? ['ok' => true]

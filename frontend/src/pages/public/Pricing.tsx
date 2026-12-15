@@ -11,7 +11,7 @@ const freeFeatures = ['Expenses, income, debts and salary', 'Limited records per
 const proFeatures = ['Unlimited records everywhere', 'Everything in Free', 'No ads', 'Priority support', 'Referral bonus for friends you invite']
 
 export default function Pricing() {
-  useSeo('pricing', 'Pricing — Expense Manager')
+  useSeo('pricing', 'Pricing — Cash Track')
   const { data, isLoading } = useApi<P[]>('/public/pricing')
   const [code, setCode] = useState('DEFAULT')
   const [yearly, setYearly] = useState(false)
