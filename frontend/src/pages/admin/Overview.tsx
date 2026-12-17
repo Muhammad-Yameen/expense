@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Crown, Inbox, Receipt, Users, Gift } from 'lucide-react'
+import { Crown, Inbox, Receipt, Star, Users, Gift } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { date, monthLabel, money } from '../../lib/format'
 import { useApi } from '../../lib/hooks'
@@ -9,7 +9,7 @@ import type { Subscription } from '../../types'
 interface Stats {
   total_users: number; total_admins: number; new_users_this_month: number; active_subscriptions: number; total_subscriptions: number
   revenue_by_currency: { currency: string; total: number }[]; total_referrals: number; pending_referral_payouts: number
-  new_contact_messages: number; total_expenses_logged: number; signups_by_month: { month: string; users: number }[]
+  new_contact_messages: number; total_ratings: number; average_rating: number; total_expenses_logged: number; signups_by_month: { month: string; users: number }[]
   recent_subscriptions: Subscription[]; recent_users: { id: number; name: string; email: string; role: string; created_at: string }[]
 }
 
@@ -24,6 +24,7 @@ export default function Overview() {
         <StatCard label="Active subscriptions" tone="amber" icon={<Crown className="h-4 w-4" />} value={data.active_subscriptions} sub={`${data.total_subscriptions} all time`} />
         <StatCard label="Revenue (all time)" tone="violet" icon={<Receipt className="h-4 w-4" />} value={data.revenue_by_currency.length ? <span className="flex flex-col text-xl">{data.revenue_by_currency.map((r) => <span key={r.currency}>{money(r.total, r.currency)}</span>)}</span> : '0'} />
         <StatCard label="New messages" tone="sky" icon={<Inbox className="h-4 w-4" />} value={data.new_contact_messages} sub={<Link to="/admin/contacts" className="text-brand-700">Open inbox</Link>} />
+        <StatCard label="App rating" tone="amber" icon={<Star className="h-4 w-4" />} value={data.total_ratings ? `${data.average_rating} ★` : '—'} sub={<Link to="/admin/ratings" className="text-brand-700">{data.total_ratings} rating{data.total_ratings === 1 ? '' : 's'}</Link>} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card title="Sign-ups, last 6 months" className="lg:col-span-2">

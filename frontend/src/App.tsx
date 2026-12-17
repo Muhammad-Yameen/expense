@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import {
-  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Layers, Megaphone, Phone, Receipt, ScanLine, Search, Share2, SlidersHorizontal, Tags, TrendingUp, User, Users, Wallet,
+  ArrowLeftRight, BarChart3, Briefcase, Crown, CreditCard, Gift, Inbox, KeyRound, LayoutDashboard, Layers, Megaphone, Phone, Receipt, ScanLine, Search, Share2, SlidersHorizontal, Star, Tags, TrendingUp, User, Users, Wallet,
 } from 'lucide-react'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import DashboardLayout, { type NavItem } from './layouts/DashboardLayout'
@@ -37,6 +37,7 @@ const PricingAdmin = lazy(() => import('./pages/admin/PricingAdmin'))
 const ReferralsAdmin = lazy(() => import('./pages/admin/ReferralsAdmin'))
 const SeoAdmin = lazy(() => import('./pages/admin/SeoAdmin'))
 const ContactsAdmin = lazy(() => import('./pages/admin/ContactsAdmin'))
+const RatingsAdmin = lazy(() => import('./pages/admin/RatingsAdmin'))
 const PlanLimitsAdmin = lazy(() => import('./pages/admin/PlanLimitsAdmin'))
 const AdsAdmin = lazy(() => import('./pages/admin/AdsAdmin'))
 const ScanAdmin = lazy(() => import('./pages/admin/ScanAdmin'))
@@ -75,6 +76,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/pricing', label: 'Pricing', icon: Wallet },
   { to: '/admin/referrals', label: 'Referrals', icon: Gift },
   { to: '/admin/contacts', label: 'Messages', icon: Inbox },
+  { to: '/admin/ratings', label: 'App ratings', icon: Star },
   { to: '/admin/seo', label: 'SEO', icon: Search },
   { to: '/admin/plan-limits', label: 'Plan limits', icon: SlidersHorizontal },
   { to: '/admin/ads', label: 'Ads', icon: Megaphone },
@@ -134,6 +136,7 @@ export default function App() {
               <Route path="pricing" element={<PricingAdmin />} />
               <Route path="referrals" element={<ReferralsAdmin />} />
               <Route path="contacts" element={<ContactsAdmin />} />
+              <Route path="ratings" element={<RatingsAdmin />} />
               <Route path="seo" element={<SeoAdmin />} />
               <Route path="plan-limits" element={<PlanLimitsAdmin />} />
               <Route path="ads" element={<AdsAdmin />} />

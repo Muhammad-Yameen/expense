@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdSetting;
 use App\Models\AppLinkSetting;
+use App\Models\AppRating;
 use App\Models\ContactSubmission;
 use App\Models\Expense;
 use App\Models\GoogleAuthSetting;
@@ -48,6 +49,8 @@ class AdminController extends Controller
             'total_referrals' => ReferralEarning::count(),
             'pending_referral_payouts' => ReferralEarning::where('status', 'pending')->count(),
             'new_contact_messages' => ContactSubmission::where('status', 'new')->count(),
+            'total_ratings' => AppRating::count(),
+            'average_rating' => round((float) AppRating::avg('rating'), 2),
             'total_expenses_logged' => Expense::count(),
             'signups_by_month' => $signups,
             'recent_subscriptions' => UserSubscription::with('user:id,name,email')->latest('id')->limit(5)->get(),
@@ -209,6 +212,22 @@ class AdminController extends Controller
     public function deleteContact(ContactSubmission $contact)
     {
         $contact->delete();
+        return response()->noContent();
+    }
+
+    // ── App ratings ─────────────────────────────────────────────────────
+    public function ratings(Request $request)
+    {
+        $q = AppRating::with('user:id,name,email')->latest('id');
+        if ($rating = $request->input('rating')) {
+            $q->where('rating', $rating);
+        }
+        return $q->paginate(20);
+    }
+
+    public function deleteRating(AppRating $rating)
+    {
+        $rating->delete();
         return response()->noContent();
     }
 

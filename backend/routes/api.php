@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AdminController;
+use App\Http\Controllers\Api\AppRatingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
@@ -67,6 +68,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/push-token', [PushTokenController::class, 'destroy']);
     Route::post('/push-token/test', [PushTokenController::class, 'test']);
 
+    Route::post('/ratings', [AppRatingController::class, 'store']);
+
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
     Route::get('/dashboard/expense-by-category', [DashboardController::class, 'expenseByCategory']);
     Route::get('/dashboard/monthly-trend', [DashboardController::class, 'monthlyTrend']);
@@ -132,6 +135,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/contacts', 'contacts');
         Route::patch('/contacts/{contact}', 'updateContact');
         Route::delete('/contacts/{contact}', 'deleteContact');
+        Route::get('/ratings', 'ratings');
+        Route::delete('/ratings/{rating}', 'deleteRating');
         Route::get('/plan-limits', 'planLimits');
         Route::put('/plan-limits', 'updatePlanLimits');
         Route::get('/ad-settings', 'adSettings');
