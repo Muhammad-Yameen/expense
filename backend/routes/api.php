@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\IncomeController;
 use App\Http\Controllers\Api\PaymentSourceController;
 use App\Http\Controllers\Api\PlanLimitController;
+use App\Http\Controllers\Api\PolicyController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\PushTokenController;
@@ -39,6 +40,12 @@ Route::prefix('public')->group(function () {
     Route::get('/ads/config', [PlanLimitController::class, 'config']);
     Route::get('/receipts/scan-config', [ReceiptScanController::class, 'config']);
     Route::get('/plan-limits', [PlanLimitController::class, 'publicLimits']);
+
+    // Legal documents (Privacy Policy, Terms and Conditions, etc.) — content lives in
+    // config/policies.php, no admin UI or database table. Read by both the web footer/legal
+    // pages and the mobile app's "Legal & Policies" settings section.
+    Route::get('/policies', [PolicyController::class, 'index']);
+    Route::get('/policies/{slug}', [PolicyController::class, 'show']);
 });
 
 // ── Auth ──────────────────────────────────────────────────────────────────

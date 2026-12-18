@@ -15,6 +15,7 @@ import NotFound from './pages/NotFound'
 const Pricing = lazy(() => import('./pages/public/Pricing'))
 const About = lazy(() => import('./pages/public/About'))
 const Contact = lazy(() => import('./pages/public/Contact'))
+const Policy = lazy(() => import('./pages/public/Policy'))
 const Login = lazy(() => import('./pages/auth/Login'))
 const Register = lazy(() => import('./pages/auth/Register'))
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
@@ -102,6 +103,7 @@ export default function App() {
             <Route path="pricing" element={<Pricing />} />
             <Route path="about" element={<About />} />
             <Route path="contact" element={<Contact />} />
+            <Route path="legal/:slug" element={<Policy />} />
           </Route>
 
           <Route element={<GuestOnly />}>

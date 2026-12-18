@@ -80,3 +80,13 @@ input::-webkit-date-and-time-value {
 @media (prefers-reduced-motion: reduce) {
   .animate-float, .animate-float-delayed { animation: none; }
 }
+
+/* Typography for policy/legal HTML content (config/policies.php on the backend) */
+.policy-content > * + * { margin-top: 1rem; }
+.policy-content h2 { margin-top: 2rem; font-size: 1.125rem; font-weight: 700; color: #0f172a; }
+.policy-content h2:first-child { margin-top: 0; }
+.policy-content h3 { margin-top: 1.5rem; font-size: 1rem; font-weight: 700; color: #0f172a; }
+.policy-content ul { list-style: disc; padding-left: 1.25rem; }
+.policy-content li + li { margin-top: 0.5rem; }
+.policy-content a { color: #4338ca; text-decoration: underline; text-underline-offset: 2px; }
+.policy-content strong { font-weight: 700; color: #0f172a; }

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage } from './api'
 import { useToast } from '../components/Toast'
-import type { Category, ModuleLimit, PaymentSource } from '../types'
+import type { Category, ModuleLimit, PaymentSource, Policy, PolicySummary } from '../types'
 
 /** GET an endpoint. The query key is the URL plus its params. */
 export function useApi<T>(url: string, params?: Record<string, unknown>, enabled = true) {
@@ -37,5 +37,7 @@ export function useApiMutation<V = unknown, R = unknown>(
 export const useCategories = () => useApi<Category[]>('/categories')
 export const usePaymentSources = () => useApi<PaymentSource[]>('/payment-sources')
 export const usePlanLimits = () => useApi<Record<string, ModuleLimit>>('/plan-limits')
+export const usePolicies = () => useApi<PolicySummary[]>('/public/policies')
+export const usePolicy = (slug: string) => useApi<Policy>(`/public/policies/${slug}`, undefined, !!slug)
 
 export { api }

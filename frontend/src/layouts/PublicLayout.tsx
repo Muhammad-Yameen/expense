@@ -4,11 +4,13 @@ import { Menu, X } from 'lucide-react'
 import { homeFor, useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Logo'
 import { cx } from '../components/ui'
+import { usePolicies } from '../lib/hooks'
 
 const links = [['/', 'Home'], ['/pricing', 'Pricing'], ['/about', 'About'], ['/contact', 'Contact']]
 
 export default function PublicLayout() {
   const { user } = useAuth()
+  const { data: policies } = usePolicies()
   const [open, setOpen] = useState(false)
   const navCls = ({ isActive }: { isActive: boolean }) => cx('text-sm font-medium transition', isActive ? 'text-brand-700' : 'text-slate-600 hover:text-slate-900')
 
@@ -49,7 +51,7 @@ export default function PublicLayout() {
       </header>
       <main className="flex-1"><Outlet /></main>
       <footer className="border-t border-slate-100 bg-slate-50">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-4">
+        <div className={cx('mx-auto grid max-w-6xl gap-8 px-4 py-12', policies?.length ? 'md:grid-cols-5' : 'md:grid-cols-4')}>
           <div className="md:col-span-2">
             <Logo />
             <p className="mt-3 max-w-sm text-sm text-slate-500">A calm, simple place to track daily spending, money you lend and borrow, and the salary you are owed.</p>
@@ -66,6 +68,14 @@ export default function PublicLayout() {
               <li><Link to="/about">About</Link></li><li><Link to="/contact">Contact</Link></li>
             </ul>
           </div>
+          {!!policies?.length && (
+            <div>
+              <p className="mb-3 text-sm font-semibold">Legal</p>
+              <ul className="space-y-2 text-sm text-slate-600">
+                {policies.map((p) => <li key={p.slug}><Link to={`/legal/${p.slug}`}>{p.title}</Link></li>)}
+              </ul>
+            </div>
+          )}
         </div>
         <p className="border-t border-slate-200 py-5 text-center text-xs text-slate-500">© {new Date().getFullYear()} Cash Track. All rights reserved.</p>
       </footer>

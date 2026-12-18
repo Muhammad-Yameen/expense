@@ -76,3 +76,10 @@ export interface PaymentContactSettings {
 export interface ModuleLimit { planType: string; limit: number | null; current: number; adCreditsRemaining: number; canWatchAd: boolean }
 
 export interface Paginated<T> { data: T[]; current_page: number; last_page: number; total: number }
+
+/** GET /public/policies list item — no `content` (full body only comes from the single-policy endpoint). */
+export interface PolicySummary {
+  id: string; title: string; slug: string; version: string
+  effectiveDate: string; lastUpdated: string; isActive: boolean; displayOrder: number
+}
+export interface Policy extends PolicySummary { content: string }
