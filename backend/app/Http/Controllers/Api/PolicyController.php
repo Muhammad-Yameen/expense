@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\OcrSetting;
 use Illuminate\Support\Collection;
 
 /**
@@ -36,6 +37,24 @@ class PolicyController extends Controller
             return response()->json(['message' => 'Policy not found.'], 404);
         }
 
+        $policy['content'] = $this->resolveOcrBranches($policy['content']);
+
         return $policy;
+    }
+
+    /**
+     * Strips whichever of {{OCR_ENABLED}}...{{/OCR_ENABLED}} / {{OCR_DISABLED}}...{{/OCR_DISABLED}}
+     * doesn't match whether an admin has actually added an OCR.space API key — the same check
+     * ReceiptScanController uses for /receipts/scan-config — so the policy text never claims the
+     * receipt-scan integration is active when it isn't configured.
+     */
+    private function resolveOcrBranches(string $content): string
+    {
+        $enabled = filled(OcrSetting::query()->first()?->api_key);
+
+        $content = preg_replace('/\{\{OCR_ENABLED\}\}(.*?)\{\{\/OCR_ENABLED\}\}/s', $enabled ? '$1' : '', $content);
+        $content = preg_replace('/\{\{OCR_DISABLED\}\}(.*?)\{\{\/OCR_DISABLED\}\}/s', $enabled ? '' : '$1', $content);
+
+        return trim($content);
     }
 }

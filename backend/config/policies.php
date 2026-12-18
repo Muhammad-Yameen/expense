@@ -10,6 +10,13 @@
  * Served read-only by App\Http\Controllers\Api\PolicyController via GET /api/public/policies and
  * GET /api/public/policies/{slug} — both consumed, unauthenticated, by the web frontend and the
  * React Native app (see PolicyController for the active/displayOrder filtering).
+ *
+ * Receipt scanning is only truly active once an admin adds an OCR.space API key (OcrSetting,
+ * the same check ReceiptScanController uses for /receipts/scan-config). So every passage that
+ * describes that data flow is wrapped in {{OCR_ENABLED}}...{{/OCR_ENABLED}} or
+ * {{OCR_DISABLED}}...{{/OCR_DISABLED}} — PolicyController::show() strips whichever branch
+ * doesn't match the live setting before returning the content, so we never claim the photo is
+ * sent to OCR.space when that integration isn't actually configured.
  */
 
 return [
@@ -46,10 +53,12 @@ local copy on your device so it keeps working offline, and syncs the two automat
 connection.</p>
 
 <h2>Receipt photos</h2>
-<p>If you use the receipt-scan feature, the photo is sent directly to our OCR provider, OCR.space, to read the
-amount, date and vendor off it. We do not store a copy of the photo on our servers — it passes through our
-server only to reach the OCR provider and extract that text, and is not retained afterward. This feature only
-appears when it has been enabled for your app build.</p>
+{{OCR_ENABLED}}<p>If you use the receipt-scan feature, the photo is sent directly to our OCR provider, OCR.space, to
+read the amount, date and vendor off it. We do not store a copy of the photo on our servers — it passes through
+our server only to reach the OCR provider and extract that text, and is not retained afterward.</p>{{/OCR_ENABLED}}
+{{OCR_DISABLED}}<p>Receipt scanning is not currently enabled in this app. No receipt photo is sent to us or to any
+third party. If this feature is turned on in the future, this policy will be updated first to describe exactly
+how it works.</p>{{/OCR_DISABLED}}
 
 <h2>Notifications</h2>
 <p>A daily reminder to log your spending, if you turn it on, is scheduled entirely on your device and never
@@ -70,8 +79,8 @@ payment directly, and an administrator then activates the plan.</p>
 
 <h2>Analytics and third parties</h2>
 <p>Cash Track does not use a separate analytics or crash-tracking SDK at this time. The only third parties your
-data may reach are: Google (for Google Sign-In and AdMob, as described above) and OCR.space (for receipt
-scanning, as described above).</p>
+data may reach are Google (for Google Sign-In and AdMob, as described above){{OCR_ENABLED}} and OCR.space (for
+receipt scanning, as described above){{/OCR_ENABLED}}.</p>
 
 <h2>Data security</h2>
 <p>Passwords are stored as salted hashes, not in plain text. Access to your account requires a security token
@@ -94,7 +103,7 @@ them. If you believe a child has given us personal information, please contact u
 
 <h2>International data processing</h2>
 <p>Your information may be processed on servers located in a different country than the one you live in,
-including by the third-party providers named above (Google, OCR.space, Expo).</p>
+including by the third-party providers named above (Google, Expo{{OCR_ENABLED}}, OCR.space{{/OCR_ENABLED}}).</p>
 
 <h2>Changes to this policy</h2>
 <p>We may update this Privacy Policy from time to time. We will update the "last updated" date above and, where
@@ -130,8 +139,9 @@ that local copy is synced with our servers so your data is backed up and availab
 data is never synced.</p>
 
 <h2>Receipt scanning</h2>
-<p>If you use the receipt-scan feature, the photo you choose is sent to our OCR provider to read the amount,
-date and vendor off the receipt. We do not keep a copy of the photo on our servers.</p>
+{{OCR_ENABLED}}<p>If you use the receipt-scan feature, the photo you choose is sent to our OCR provider to read the
+amount, date and vendor off the receipt. We do not keep a copy of the photo on our servers.</p>{{/OCR_ENABLED}}
+{{OCR_DISABLED}}<p>Receipt scanning is not currently enabled in this app.</p>{{/OCR_DISABLED}}
 
 <h2>Subscriptions and plan limits</h2>
 <p>The free plan has usage limits. Paid plans are currently activated manually after you submit a request and
@@ -157,8 +167,8 @@ to store, sync and process that content solely to provide the Service to you.</p
 
 <h2>Disclaimers</h2>
 <p>Cash Track is a tool to help you track your own finances; it does not provide financial, tax or accounting
-advice. The Service is provided "as is", and we don't guarantee it will be uninterrupted or error-free, or that
-OCR-extracted receipt data will always be accurate.</p>
+advice. The Service is provided "as is", and we don't guarantee it will be uninterrupted or
+error-free{{OCR_ENABLED}}, or that OCR-extracted receipt data will always be accurate{{/OCR_ENABLED}}.</p>
 
 <h2>Limitation of liability</h2>
 <p>To the maximum extent permitted by law, Cash Track and its team are not liable for indirect, incidental or
@@ -202,9 +212,10 @@ display name).</p>
 between the local on-device copy and our servers so it survives a reinstall or works across devices.</p>
 
 <h2>Receipt photos</h2>
-<p><strong>What:</strong> a photo you choose to scan.<br>
+{{OCR_ENABLED}}<p><strong>What:</strong> a photo you choose to scan.<br>
 <strong>Why:</strong> sent directly to our OCR provider, OCR.space, to read an amount, date and vendor off it
-and pre-fill an expense for you. Not stored by us afterward.</p>
+and pre-fill an expense for you. Not stored by us afterward.</p>{{/OCR_ENABLED}}
+{{OCR_DISABLED}}<p>Receipt scanning is not currently enabled in this app, so no receipt photo is collected.</p>{{/OCR_DISABLED}}
 
 <h2>Push and reminder data</h2>
 <p><strong>What:</strong> an Expo push token, if you enable push notifications.<br>
@@ -261,8 +272,10 @@ legal obligation, before they are permanently purged.</li>
 the Contact page on our website and we will action that request.</p>
 
 <h2>Receipt photos</h2>
-<p>A photo you send for receipt scanning is forwarded to our OCR provider and is not stored on our servers
-afterward, so there is nothing of it for us to retain.</p>
+{{OCR_ENABLED}}<p>A photo you send for receipt scanning is forwarded to our OCR provider and is not stored on our
+servers afterward, so there is nothing of it for us to retain.</p>{{/OCR_ENABLED}}
+{{OCR_DISABLED}}<p>Receipt scanning is not currently enabled in this app, so there is no receipt photo for us to
+retain.</p>{{/OCR_DISABLED}}
 
 <h2>Push tokens</h2>
 <p>Your push token is removed when you turn off push notifications or delete your account.</p>
