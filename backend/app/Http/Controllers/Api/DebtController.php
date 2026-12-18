@@ -28,6 +28,7 @@ class DebtController extends Controller
         if (! $check['allowed']) {
             return response()->json(['message' => 'You have reached the free plan limit for debts.', 'error' => 'limit_exceeded'] + $check, 403);
         }
+        $data += ['affects_balance' => true];
         $debt = $request->user()->debts()->create($data + ['status' => 'pending', 'returned_amount' => 0]);
         return response()->json($debt, 201);
     }
@@ -79,6 +80,7 @@ class DebtController extends Controller
             'person_name' => [$req, 'string', 'max:255'],
             'type' => [$req, 'in:owe,owed'],
             'amount' => [$req, 'numeric', 'gt:0', 'max:9999999999'],
+            'affects_balance' => ['sometimes', 'boolean'],
             'currency' => [$req, 'string', 'max:10'],
             'date' => [$req, 'date_format:Y-m-d'],
             'reason' => ['nullable', 'string', 'max:2000'],

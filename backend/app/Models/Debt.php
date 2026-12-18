@@ -17,7 +17,14 @@ class Debt extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'float', 'returned_amount' => 'float', 'date' => 'date:Y-m-d', 'settled_at' => 'datetime', 'deleted_at' => 'datetime'];
+        return [
+            'amount' => 'float',
+            'returned_amount' => 'float',
+            'affects_balance' => 'boolean',
+            'date' => 'date:Y-m-d',
+            'settled_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
     }
 
     /** Keeps status/settled_at consistent with amount/returned_amount — called from both the controller and the sync push path. */

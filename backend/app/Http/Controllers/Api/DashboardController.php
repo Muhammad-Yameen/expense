@@ -29,7 +29,11 @@ class DashboardController extends Controller
             ->groupBy('currency')
             ->pluck('total', 'currency');
         // Cash in hand: all-time income minus expenses, minus money lent out, plus money borrowed (outstanding).
+        // affects_balance = false means this debt was never from (or into) tracked funds — e.g. money
+        // given before using the app — so it's excluded here even though it still counts in full toward
+        // the "Owed to me" / "I owe" totals below.
         $outstanding = fn (string $type) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
+            ->where('affects_balance', true)
             ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
         $lent = $outstanding('owed');
         $borrowed = $outstanding('owe');
