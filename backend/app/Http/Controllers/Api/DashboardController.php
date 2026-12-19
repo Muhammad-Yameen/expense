@@ -32,31 +32,27 @@ class DashboardController extends Controller
         // affects_balance = false means this debt was never from (or into) tracked funds — e.g. money
         // given before using the app — so it's excluded here even though it still counts in full toward
         // the "Owed to me" / "I owe" totals below.
-        $outstanding = fn (string $type) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
-            ->where('affects_balance', true)
+        $outstanding = fn (string $type, bool $trackedOnly = false) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
+            ->when($trackedOnly, fn ($q) => $q->where('affects_balance', true))
             ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
-        $lent = $outstanding('owed');
-        $borrowed = $outstanding('owe');
+        $lent = $outstanding('owed', true);
+        $borrowed = $outstanding('owe', true);
         $cash = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($lent->keys())->merge($borrowed->keys())->unique()->sort()
             ->map(fn ($currency) => [
                 'currency' => $currency,
                 'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
                     - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2),
             ])->values();
-        // Net worth: true financial position = cash in hand + what's owed to you - what you owe.
-        // A debt with affects_balance=true already cancels out here (it moved cash in hand by the
-        // same amount above), so only affects_balance=false debts — never reflected in cash — still
-        // need to shift net worth directly: they're a real asset/liability with no offsetting entry.
-        $notTracked = fn (string $type) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
-            ->where('affects_balance', false)
-            ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
-        $owedUntracked = $notTracked('owed');
-        $oweUntracked = $notTracked('owe');
-        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($owedUntracked->keys())->merge($oweUntracked->keys())->unique()->sort()
+        // Net worth: income minus expenses, plus every outstanding debt in full — money owed to
+        // you is an asset and money you owe is a liability either way, whether or not it's also
+        // tracked as part of Current Balance (affects_balance only gates Cash in Hand above).
+        $owedAll = $outstanding('owed');
+        $oweAll = $outstanding('owe');
+        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($owedAll->keys())->merge($oweAll->keys())->unique()->sort()
             ->map(fn ($currency) => [
                 'currency' => $currency,
                 'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
-                    + (float) ($owedUntracked[$currency] ?? 0) - (float) ($oweUntracked[$currency] ?? 0), 2),
+                    + (float) ($owedAll[$currency] ?? 0) - (float) ($oweAll[$currency] ?? 0), 2),
             ])->values();
         $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
