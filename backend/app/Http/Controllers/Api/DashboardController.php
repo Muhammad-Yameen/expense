@@ -43,12 +43,20 @@ class DashboardController extends Controller
                 'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
                     - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2),
             ])->values();
-        // Net worth: true financial position. Borrowing/lending alone nets to zero here (cash and the
-        // matching liability/asset cancel out); it only moves once the borrowed money is spent/earned.
-        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->unique()->sort()
+        // Net worth: true financial position = cash in hand + what's owed to you - what you owe.
+        // A debt with affects_balance=true already cancels out here (it moved cash in hand by the
+        // same amount above), so only affects_balance=false debts — never reflected in cash — still
+        // need to shift net worth directly: they're a real asset/liability with no offsetting entry.
+        $notTracked = fn (string $type) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
+            ->where('affects_balance', false)
+            ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
+        $owedUntracked = $notTracked('owed');
+        $oweUntracked = $notTracked('owe');
+        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($owedUntracked->keys())->merge($oweUntracked->keys())->unique()->sort()
             ->map(fn ($currency) => [
                 'currency' => $currency,
-                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0), 2),
+                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
+                    + (float) ($owedUntracked[$currency] ?? 0) - (float) ($oweUntracked[$currency] ?? 0), 2),
             ])->values();
         $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
