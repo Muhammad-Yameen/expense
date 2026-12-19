@@ -35,6 +35,10 @@ export interface Debt {
   status: 'pending' | 'partial' | 'settled'; date: string; reason: string | null; settled_at: string | null
 }
 
+export interface DebtRepayment {
+  id: number; debt_id: number; amount: number; date: string; note: string | null
+}
+
 export interface SalaryRecord {
   id: number; month: string; expected_amount: number; received_amount: number; currency: string
   status: 'pending' | 'partial' | 'full'; notes: string | null; received_date: string | null

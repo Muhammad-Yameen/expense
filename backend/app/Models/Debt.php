@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Models\Concerns\HasSyncUuid;
 
@@ -41,4 +42,6 @@ class Debt extends Model
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
+
+    public function repayments(): HasMany { return $this->hasMany(DebtRepayment::class)->orderByDesc('date')->orderByDesc('id'); }
 }

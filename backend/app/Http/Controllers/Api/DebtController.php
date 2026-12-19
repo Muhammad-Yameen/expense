@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Debt;
+use App\Models\DebtRepayment;
 use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
 
@@ -58,19 +59,43 @@ class DebtController extends Controller
     public function settle(Request $request, Debt $debt)
     {
         $this->authorizeOwner($request, $debt);
+        $remaining = round($debt->amount - $debt->returned_amount, 2);
+        if ($remaining > 0) {
+            $debt->repayments()->create(['user_id' => $request->user()->id, 'amount' => $remaining, 'date' => now()->format('Y-m-d'), 'note' => 'Settled in full']);
+        }
         $debt->update(['returned_amount' => $debt->amount, 'status' => 'settled', 'settled_at' => now()]);
         return $debt;
     }
 
-    /** Record a partial (or full) repayment. */
+    /** Record a partial (or full) repayment, logging the amount actually applied (capped at what's still owed) as a repayment-history row. */
     public function recordReturn(Request $request, Debt $debt)
     {
         $this->authorizeOwner($request, $debt);
-        $data = $request->validate(['amount' => ['required', 'numeric', 'gt:0']]);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+        $applied = round(min($debt->amount - $debt->returned_amount, $data['amount']), 2);
         $debt->returned_amount = min($debt->amount, round($debt->returned_amount + $data['amount'], 2));
         $debt->recomputeStatus();
         $debt->save();
+        if ($applied > 0) {
+            $debt->repayments()->create([
+                'user_id' => $request->user()->id,
+                'amount' => $applied,
+                'date' => $data['date'] ?? now()->format('Y-m-d'),
+                'note' => $data['note'] ?? null,
+            ]);
+        }
         return $debt;
+    }
+
+    /** Repayment history for one debt, newest first. */
+    public function repayments(Request $request, Debt $debt)
+    {
+        $this->authorizeOwner($request, $debt);
+        return $debt->repayments;
     }
 
     private function rules(bool $partial = false): array

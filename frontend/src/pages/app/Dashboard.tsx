@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, Banknote, Briefcase, CreditCard, Receipt, TrendingUp } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Banknote, Briefcase, CreditCard, HandCoins, Receipt, Scale, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../../auth/AuthContext'
 import { currentMonth, date, monthLabel, money, today } from '../../lib/format'
@@ -13,6 +13,7 @@ import type { CurrencyTotal, Expense, SalaryRecord } from '../../types'
 interface Summary {
   month: string; expense_count: number
   expenses_by_currency: CurrencyTotal[]; income_by_currency: CurrencyTotal[]; cash_in_hand_by_currency: CurrencyTotal[]
+  net_worth_by_currency: CurrencyTotal[]; total_assets_by_currency: CurrencyTotal[]; total_liabilities_by_currency: CurrencyTotal[]
   owed_to_me_by_currency: CurrencyTotal[]; i_owe_by_currency: CurrencyTotal[]; credit_card_outstanding_by_currency: CurrencyTotal[]
   salary: SalaryRecord | null; recent_expenses: Expense[]
   salary_totals: { currency: string; expected_amount: number; received_amount: number; months: number }[]
@@ -68,11 +69,14 @@ export default function Dashboard() {
       {isLoading || !data ? <Loading /> : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <StatCard label="Wealth" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.cash_in_hand_by_currency} empty={money(0, mainCur)} />} sub="Income − expenses − money lent + money borrowed" />
+            <StatCard label="Current cash balance" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.cash_in_hand_by_currency} empty={money(0, mainCur)} />} sub="Income − expenses − money lent + money borrowed" />
             <StatCard label={`Spent ${periodWord}`} tone="rose" icon={<Receipt className="h-4 w-4" />} value={<Totals items={data.expenses_by_currency} empty={money(0, mainCur)} />} sub={`${data.expense_count} expenses`} />
             <StatCard label={`Income ${periodWord}`} tone="teal" icon={<TrendingUp className="h-4 w-4" />} value={<Totals items={data.income_by_currency} empty={money(0, mainCur)} />} />
             <StatCard label="Owed to you" tone="sky" icon={<ArrowDownLeft className="h-4 w-4" />} value={<Totals items={data.owed_to_me_by_currency} empty={money(0, mainCur)} />} sub="Not yet paid back" />
             <StatCard label="You owe" tone="amber" icon={<ArrowUpRight className="h-4 w-4" />} value={<Totals items={data.i_owe_by_currency} empty={money(0, mainCur)} />} sub="Still to repay" />
+            <StatCard label="Total assets" tone="teal" icon={<Banknote className="h-4 w-4" />} value={<Totals items={data.total_assets_by_currency} empty={money(0, mainCur)} />} sub="Cash + everything owed to you" />
+            <StatCard label="Total outstanding debt" tone="amber" icon={<HandCoins className="h-4 w-4" />} value={<Totals items={data.total_liabilities_by_currency} empty={money(0, mainCur)} />} sub="All borrowed money, repaid or not" />
+            <StatCard label="Net wealth" tone="sky" icon={<Scale className="h-4 w-4" />} value={<Totals items={data.net_worth_by_currency} empty={money(0, mainCur)} />} sub="Total assets − total liabilities" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">

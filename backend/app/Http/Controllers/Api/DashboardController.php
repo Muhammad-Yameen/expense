@@ -28,31 +28,47 @@ class DashboardController extends Controller
             ->selectRaw('currency, SUM(amount) as total')
             ->groupBy('currency')
             ->pluck('total', 'currency');
-        // Cash in hand: all-time income minus expenses, minus money lent out, plus money borrowed (outstanding).
-        // affects_balance = false means this debt was never from (or into) tracked funds — e.g. money
-        // given before using the app — so it's excluded here even though it still counts in full toward
-        // the "Owed to me" / "I owe" totals below.
-        $outstanding = fn (string $type, bool $trackedOnly = false) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
-            ->when($trackedOnly, fn ($q) => $q->where('affects_balance', true))
+        // Cash in hand: all-time income minus expenses, minus money lent out, plus money borrowed
+        // (outstanding). affects_balance = false means this debt was never from (or into) tracked
+        // funds — e.g. money given before using the app — so it's excluded from Cash in Hand even
+        // though it still counts in full toward "Owed to me" / "I owe" and toward Total Assets /
+        // Total Liabilities and Net Worth below.
+        $outstanding = fn (string $type, ?bool $affectsBalance = null) => $user->debts()->where('type', $type)->where('status', '!=', 'settled')
+            ->when($affectsBalance !== null, fn ($q) => $q->where('affects_balance', $affectsBalance))
             ->selectRaw('currency, SUM(amount - returned_amount) as total')->groupBy('currency')->pluck('total', 'currency');
         $lent = $outstanding('owed', true);
         $borrowed = $outstanding('owe', true);
-        $cash = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($lent->keys())->merge($borrowed->keys())->unique()->sort()
-            ->map(fn ($currency) => [
-                'currency' => $currency,
-                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
-                    - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2),
-            ])->values();
-        // Net worth: income minus expenses, plus every outstanding debt in full — money owed to
-        // you is an asset and money you owe is a liability either way, whether or not it's also
-        // tracked as part of Current Balance (affects_balance only gates Cash in Hand above).
         $owedAll = $outstanding('owed');
         $oweAll = $outstanding('owe');
-        $netWorth = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($owedAll->keys())->merge($oweAll->keys())->unique()->sort()
+
+        $cashMap = $incomeTotals->keys()->merge($expenseTotals->keys())->merge($lent->keys())->merge($borrowed->keys())->unique()
+            ->mapWithKeys(fn ($currency) => [$currency => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
+                - (float) ($lent[$currency] ?? 0) + (float) ($borrowed[$currency] ?? 0), 2)]);
+        $cash = $cashMap->sortKeys()->map(fn ($total, $currency) => ['currency' => $currency, 'total' => $total])->values();
+
+        // Total Assets = Cash in Hand + everything owed to you (a receivable, whether or not it's
+        // tracked in Cash). Total Liabilities = everything you owe (outstanding borrowed money, in
+        // full). Net Worth = Total Assets - Total Liabilities — standard double-entry bookkeeping:
+        // a tracked debt (affects_balance=true) already moved Cash by the same amount above, so it
+        // cancels out here exactly as borrowing should (cash and the matching liability net to
+        // zero); only the untracked portion of a debt — never reflected anywhere else — still
+        // shifts Net Worth directly.
+        $assetCurrencies = $cashMap->keys()->merge($owedAll->keys())->unique()->sort()->values();
+        $totalAssets = $assetCurrencies->map(fn ($currency) => [
+            'currency' => $currency,
+            'total' => round((float) ($cashMap[$currency] ?? 0) + (float) ($owedAll[$currency] ?? 0), 2),
+        ])->values();
+        $liabilityCurrencies = $oweAll->keys()->sort()->values();
+        $totalLiabilities = $liabilityCurrencies->map(fn ($currency) => [
+            'currency' => $currency,
+            'total' => round((float) ($oweAll[$currency] ?? 0), 2),
+        ])->values();
+        $assetsByCurrency = $totalAssets->pluck('total', 'currency');
+        $liabilitiesByCurrency = $totalLiabilities->pluck('total', 'currency');
+        $netWorth = $assetCurrencies->merge($liabilityCurrencies)->unique()->sort()->values()
             ->map(fn ($currency) => [
                 'currency' => $currency,
-                'total' => round((float) ($incomeTotals[$currency] ?? 0) - (float) ($expenseTotals[$currency] ?? 0)
-                    + (float) ($owedAll[$currency] ?? 0) - (float) ($oweAll[$currency] ?? 0), 2),
+                'total' => round((float) ($assetsByCurrency[$currency] ?? 0) - (float) ($liabilitiesByCurrency[$currency] ?? 0), 2),
             ])->values();
         $owed = $byCurrency($inRange($user->debts())->where('type', 'owed')->where('status', '!=', 'settled'), 'amount - returned_amount');
         $owe = $byCurrency($inRange($user->debts())->where('type', 'owe')->where('status', '!=', 'settled'), 'amount - returned_amount');
@@ -81,6 +97,8 @@ class DashboardController extends Controller
             'income_by_currency' => $income,
             'cash_in_hand_by_currency' => $cash,
             'net_worth_by_currency' => $netWorth,
+            'total_assets_by_currency' => $totalAssets,
+            'total_liabilities_by_currency' => $totalLiabilities,
             'owed_to_me_by_currency' => $owed,
             'i_owe_by_currency' => $owe,
             'credit_card_outstanding_by_currency' => $creditCard,

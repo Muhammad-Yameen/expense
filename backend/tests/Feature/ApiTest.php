@@ -432,4 +432,206 @@ class ApiTest extends TestCase
         $this->postJson('/api/public/contact', ['name' => 'A', 'email' => 'a@ex.com', 'subject' => 'Hi', 'message' => 'Hello'])->assertCreated();
         $this->postJson('/api/public/contact', ['name' => 'A'])->assertStatus(422);
     }
+
+    // ── Wealth / Net Worth / Total Assets / Total Liabilities ──────────────────────────────────
+    // Borrowed money is never income: it moves Cash in Hand and Total Liabilities by the same
+    // amount, so Net Worth (Total Assets - Total Liabilities) only moves once that money is
+    // actually spent, earned or repaid — never from the act of borrowing or lending itself.
+
+    public function test_wealth_scenario_1_borrowing_moves_cash_and_debt_but_not_net_worth(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 2000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated();
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 2000)
+            ->assertJsonPath('total_assets_by_currency.0.total', 2000)
+            ->assertJsonPath('total_liabilities_by_currency.0.total', 2000)
+            ->assertJsonPath('net_worth_by_currency.0.total', 0);
+    }
+
+    public function test_wealth_scenario_2_spending_borrowed_money_moves_cash_and_net_worth_but_not_debt(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 2000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated();
+        $this->actingAs($u)->postJson('/api/expenses', [
+            'description' => 'Shopping', 'amount' => 500, 'currency' => 'AED', 'date' => '2026-12-02', 'category' => 'Other',
+        ])->assertCreated();
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 1500)
+            ->assertJsonPath('total_liabilities_by_currency.0.total', 2000)
+            ->assertJsonPath('net_worth_by_currency.0.total', -500);
+    }
+
+    public function test_wealth_scenario_3_salary_income_moves_cash_and_net_worth(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/income', [
+            'amount' => 10000, 'currency' => 'AED', 'source' => 'Salary', 'date' => '2026-12-01',
+        ])->assertCreated();
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 10000)
+            ->assertJsonPath('net_worth_by_currency.0.total', 10000);
+    }
+
+    public function test_wealth_scenario_4_spending_salary_moves_cash_and_net_worth(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->postJson('/api/income', [
+            'amount' => 10000, 'currency' => 'AED', 'source' => 'Salary', 'date' => '2026-12-01',
+        ])->assertCreated();
+        $this->actingAs($u)->postJson('/api/expenses', [
+            'description' => 'Rent', 'amount' => 1000, 'currency' => 'AED', 'date' => '2026-12-02', 'category' => 'Other',
+        ])->assertCreated();
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 9000)
+            ->assertJsonPath('net_worth_by_currency.0.total', 9000);
+    }
+
+    public function test_wealth_scenario_5_repaying_borrowed_money_moves_cash_and_debt_equally_leaving_net_worth_unchanged(): void
+    {
+        $u = $this->user();
+        $debtId = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 2000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')->assertJsonPath('net_worth_by_currency.0.total', 0);
+
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 500])->assertOk();
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 1500)
+            ->assertJsonPath('total_liabilities_by_currency.0.total', 1500)
+            ->assertJsonPath('net_worth_by_currency.0.total', 0);
+    }
+
+    public function test_wealth_scenario_6_multiple_partial_repayments_accumulate_correctly(): void
+    {
+        $u = $this->user();
+        $debtId = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 2000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 300])
+            ->assertJsonPath('status', 'partial')->assertJsonPath('returned_amount', 300);
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 200])
+            ->assertJsonPath('status', 'partial')->assertJsonPath('returned_amount', 500);
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 100])
+            ->assertJsonPath('status', 'partial')->assertJsonPath('returned_amount', 600);
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('total_liabilities_by_currency.0.total', 1400)
+            ->assertJsonPath('net_worth_by_currency.0.total', 0);
+    }
+
+    public function test_wealth_scenario_7_fully_repaying_a_loan_settles_it_and_clears_the_liability(): void
+    {
+        $u = $this->user();
+        $debtId = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 2000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($u)->postJson("/api/debts/$debtId/settle")
+            ->assertJsonPath('status', 'settled')->assertJsonPath('returned_amount', 2000);
+
+        $this->actingAs($u)->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency', [])
+            ->assertJsonPath('total_liabilities_by_currency', [])
+            ->assertJsonPath('net_worth_by_currency', []);
+    }
+
+    public function test_debt_repayment_history_is_recorded_for_partial_returns_overshoot_and_settle(): void
+    {
+        $u = $this->user();
+        $debtId = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 1000, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 300, 'note' => 'First payment'])->assertOk();
+        // Overshoot: only 700 is actually left after the first payment, so even though 900 is sent,
+        // the logged repayment must be capped at what was actually applied (700), not the raw input.
+        $this->actingAs($u)->postJson("/api/debts/$debtId/return", ['amount' => 900])
+            ->assertJsonPath('status', 'settled')->assertJsonPath('returned_amount', 1000);
+
+        $history = $this->actingAs($u)->getJson("/api/debts/$debtId/repayments")->assertOk()->json();
+        $this->assertCount(2, $history);
+        $this->assertEquals(700, $history[0]['amount']); // newest first
+        $this->assertEquals(300, $history[1]['amount']);
+        $this->assertSame('First payment', $history[1]['note']);
+
+        // A second, separate debt settled directly (no prior partial returns) must log one
+        // lump-sum repayment for the whole remaining balance.
+        $debt2Id = $this->actingAs($u)->postJson('/api/debts', [
+            'person_name' => 'Lender 2', 'type' => 'owe', 'amount' => 400, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+        $this->actingAs($u)->postJson("/api/debts/$debt2Id/settle")->assertOk();
+        $history2 = $this->actingAs($u)->getJson("/api/debts/$debt2Id/repayments")->assertOk()->json();
+        $this->assertCount(1, $history2);
+        $this->assertEquals(400, $history2[0]['amount']);
+        $this->assertSame('Settled in full', $history2[0]['note']);
+    }
+
+    public function test_debt_repayment_history_is_owner_scoped(): void
+    {
+        $owner = $this->user();
+        $stranger = $this->user();
+        $debtId = $this->actingAs($owner)->postJson('/api/debts', [
+            'person_name' => 'Lender', 'type' => 'owe', 'amount' => 100, 'currency' => 'AED', 'date' => '2026-12-01',
+        ])->assertCreated()->json('id');
+        $this->actingAs($owner)->postJson("/api/debts/$debtId/return", ['amount' => 50])->assertOk();
+
+        $this->actingAs($stranger)->getJson("/api/debts/$debtId/repayments")->assertNotFound();
+    }
+
+    public function test_wealth_scenario_8_transfer_between_own_accounts_is_not_yet_a_modeled_feature(): void
+    {
+        // payment_source is a label on an expense (cash/bank/card/etc.), not a balance the app
+        // tracks per account, so there is no "move money from Cash to Bank" transaction to test
+        // yet — that needs a real per-account ledger, which this change deliberately didn't add
+        // (see the implementation plan). Nothing to assert here until that ledger exists.
+        $this->markTestIncomplete('No per-account balance ledger exists yet; "transfer" cannot move money between accounts until one is built.');
+    }
+
+    /** The full worked example from the product spec, verified end to end. */
+    public function test_wealth_full_worked_example_scenario(): void
+    {
+        $u = $this->user();
+        $api = $this->actingAs($u);
+
+        foreach ([
+            ['Person A', 1750, '2026-12-01'],
+            ['Person B', 2200, '2026-12-01'],
+            ['Person C', 550, '2026-12-01'],
+            ['Person D', 2000, '2026-09-19'],
+            ['Person E', 2000, '2026-12-18'],
+        ] as [$name, $amount, $date]) {
+            $api->postJson('/api/debts', [
+                'person_name' => $name, 'type' => 'owe', 'amount' => $amount, 'currency' => 'AED', 'date' => $date,
+            ])->assertCreated();
+        }
+        $api->postJson('/api/income', ['amount' => 10000, 'currency' => 'AED', 'source' => 'Salary', 'date' => '2026-12-01'])->assertCreated();
+
+        foreach ([
+            ['Salary spending', 10000],
+            ['From borrowed A+B+C', 4500],
+            ['From borrowed D', 2000],
+            ['Tea', 20],
+        ] as [$desc, $amount]) {
+            $api->postJson('/api/expenses', [
+                'description' => $desc, 'amount' => $amount, 'currency' => 'AED', 'date' => '2026-12-19', 'category' => 'Other',
+            ])->assertCreated();
+        }
+
+        $api->getJson('/api/dashboard/summary?all=1')
+            ->assertJsonPath('cash_in_hand_by_currency.0.total', 1980)
+            ->assertJsonPath('total_assets_by_currency.0.total', 1980)
+            ->assertJsonPath('total_liabilities_by_currency.0.total', 8500)
+            ->assertJsonPath('net_worth_by_currency.0.total', -6520);
+    }
 }
